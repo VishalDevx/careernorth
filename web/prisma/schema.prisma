@@ -1,0 +1,75 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  email        String        @id
+  username     String?       @unique
+  passwordHash String?
+  name         String?
+  image        String?
+  createdAt    DateTime      @default(now())
+  resumes      Resume[]
+  jobs         Job[]
+  applications Application[]
+  activity     Activity[]
+}
+
+model Resume {
+  id           String        @id @default(cuid())
+  userEmail    String
+  name         String
+  text         String
+  createdAt    DateTime      @default(now())
+  user         User          @relation(fields: [userEmail], references: [email], onDelete: Cascade)
+  applications Application[]
+}
+
+model Job {
+  id          String        @id @default(cuid())
+  userEmail   String
+  title       String?
+  company     String?
+  url         String?
+  source      String        @default("pasted")
+  description String
+  fitScore    Int?
+  verdict     String?
+  createdAt   DateTime      @default(now())
+  user        User          @relation(fields: [userEmail], references: [email], onDelete: Cascade)
+  applications Application[]
+}
+
+model Application {
+  id             String   @id @default(cuid())
+  userEmail      String
+  jobId          String?
+  resumeId       String?
+  jobTitle       String?
+  company        String?
+  url            String?
+  fitScore       Int?
+  tailoredResume String
+  coverLetter    String
+  pitch          String
+  status         String   @default("kit-generated")
+  createdAt      DateTime @default(now())
+  user           User     @relation(fields: [userEmail], references: [email], onDelete: Cascade)
+  job            Job?     @relation(fields: [jobId], references: [id], onDelete: SetNull)
+  resume         Resume?  @relation(fields: [resumeId], references: [id], onDelete: SetNull)
+}
+
+model Activity {
+  id        String   @id @default(cuid())
+  userEmail String
+  kind      String
+  message   String
+  meta      Json?
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userEmail], references: [email], onDelete: Cascade)
+}

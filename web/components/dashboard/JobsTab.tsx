@@ -1,0 +1,573 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import {
+  Search,
+  Loader2,
+  PenLine,
+  ExternalLink,
+  Trash2,
+  Rocket,
+  Check,
+  GraduationCap,
+  FileText,
+  Download,
+  ClipboardList,
+  Sparkles,
+  AlertTriangle,
+} from "lucide-react";
+import { analyzeJobFit } from "@core/jobs/fit";
+import { tailorResume } from "@core/tailor/tailor";
+import type { TailoredResume } from "@core/tailor/tailor";
+import type { ParsedResume } from "@core/resume/parser";
+import { useDashboard } from "./Dashboard";
+import { Heading, EmptyState, CopyButton, Card, VerdictBadge } from "./shared";
+import ApplyKitModal from "./ApplyKitModal";
+import { tailoredResumeText } from "@/lib/kit";
+import type { LoadedJob, Tab } from "./types";
+import type { TrackerStatus } from "@/lib/user-store";
+
+const PLATFORMS = [
+  "google",
+  "linkedin",
+  "naukri",
+  "indeed",
+  "glassdoor",
+  "cutshort",
+  "wellfound",
+  "instahyre",
+  "ycombinator",
+  "remoteok",
+  "flexjobs",
+  "hired",
+] as const;
+
+const STATUS_LABELS: Record<TrackerStatus, string> = {
+  saved: "Saved",
+  applied: "Applied",
+  interview: "Interview",
+  offer: "Offer",
+  rejected: "Rejected",
+};
+
+export default function JobsTab({ onNavigate }: { onNavigate: (t: Tab) => void }) {
+  const {
+    email,
+    parsed,
+    activeResume,
+    jobs,
+    addJobs,
+    removeJob,
+    selectedJobId,
+    setSelectedJobId,
+    tracker,
+    trackerFor,
+    setJobStatus,
+    addResume,
+  } = useDashboard();
+
+  const [jdText, setJdText] = useState("");
+  const [query, setQuery] = useState("");
+  const [platform, setPlatform] = useState<(typeof PLATFORMS)[number]>("google");
+  const [searching, setSearching] = useState(false);
+  const [searchError, setSearchError] = useState<string | null>(null);
+  const [savedForJob, setSavedForJob] = useState<string | null>(null);
+  const [kitJob, setKitJob] = useState<LoadedJob | null>(null);
+
+  const selectedJob = jobs.find((j) => j.id === selectedJobId) ?? null;
+
+  function withFit(job: LoadedJob): LoadedJob {
+    if (!parsed) return job;
+    return {
+      ...job,
+      fit: analyzeJobFit(parsed, {
+        title: job.title,
+        company: job.company,
+        description: job.description,
+      }),
+    };
+  }
+
+  function addPasted() {
+    if (jdText.trim().length < 40) return;
+    const job: LoadedJob = {
+      id: `paste-${Date.now()}`,
+      description: jdText,
+      source: "pasted",
+    };
+    addJobs([withFit(job)]);
+    setJdText("");
+  }
+
+  async function search() {
+    if (!query.trim()) return;
+    setSearching(true);
+    setSearchError(null);
+    try {
+      const res = await fetch(
+        `/api/search?q=${encodeURIComponent(query)}&platform=${platform}`,
+      );
+      const data = (await res.json()) as {
+        jobs: Array<{ title?: string; url?: string; description: string }>;
+      };
+      const next = data.jobs.map((j) =>
+        withFit({ ...j, source: "search" } as LoadedJob),
+      );
+      addJobs(next);
+    } catch (err) {
+      setSearchError(
+        err instanceof Error ? err.message : "Search failed. Try pasting a job description instead.",
+      );
+    } finally {
+      setSearching(false);
+    }
+  }
+
+  const sorted = useMemo(
+    () => [...jobs].sort((a, b) => (b.fit?.score ?? 0) - (a.fit?.score ?? 0)),
+    [jobs],
+  );
+
+  function markJob(jobId: string, status: TrackerStatus) {
+    setJobStatus(jobId, status);
+    setSavedForJob(jobId);
+    setTimeout(() => setSavedForJob(null), 1400);
+  }
+
+  const inputCls =
+    "w-full rounded-lg border border-line bg-bg2 px-3 py-2.5 text-sm outline-none placeholder:text-faint focus:border-pulse/50";
+
+  return (
+    <div>
+      <Heading
+        eyebrow="// jobs"
+        title="Find your best-fit jobs"
+        sub="Paste a description or search platforms — each role is scored against your active resume."
+      />
+
+      <div className="grid gap-4 md:grid-cols-2">
+        <Card>
+          <p className="eyebrow">// paste a description</p>
+          <textarea
+            value={jdText}
+            onChange={(e) => setJdText(e.target.value)}
+            placeholder="Paste a job description here…"
+            className={`${inputCls} mt-3 h-28 resize-none`}
+          />
+          <button
+            onClick={addPasted}
+            disabled={jdText.trim().length < 40 || !parsed}
+            className="btn-primary mt-3 disabled:opacity-40"
+          >
+            Score this job
+          </button>
+        </Card>
+
+        <Card>
+          <p className="eyebrow">// search platforms</p>
+          <input
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            onKeyDown={(e) => e.key === "Enter" && search()}
+            placeholder="e.g. senior backend engineer remote"
+            className={`${inputCls} mt-3`}
+          />
+          <div className="mt-2.5 flex flex-wrap gap-1.5">
+            {PLATFORMS.map((p) => (
+              <button
+                key={p}
+                onClick={() => setPlatform(p)}
+                className={`rounded-md px-2.5 py-1 font-mono text-[11px] uppercase tracking-wide transition-colors ${
+                  platform === p
+                    ? "bg-pulse/10 text-pulse"
+                    : "bg-bg2 text-faint hover:text-slate2"
+                }`}
+              >
+                {p}
+              </button>
+            ))}
+          </div>
+          <button
+            onClick={search}
+            disabled={searching || !query.trim()}
+            className="btn-primary mt-3 disabled:opacity-40"
+          >
+            {searching ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}
+            {searching ? "Searching…" : "Search & score"}
+          </button>
+          {searchError && <p className="mt-3 text-xs text-cyber">{searchError}</p>}
+        </Card>
+      </div>
+
+      {!parsed && (
+        <p className="mt-4 rounded-xl border border-north/25 bg-north/5 px-4 py-3 text-sm text-slate2">
+          Add an active resume first — job scores are computed against your resume.
+        </p>
+      )}
+
+      {/* Shortlist */}
+      <div className="mt-8">
+        <p className="eyebrow">// shortlist · ranked by fit</p>
+        {sorted.length === 0 ? (
+          <div className="mt-4">
+            <EmptyState
+              title="No jobs yet"
+              body="Paste a description or run a search to build your shortlist."
+            />
+          </div>
+        ) : (
+          <div className="mt-4 space-y-3">
+            {sorted.map((j) => {
+              const tracked = trackerFor(j.id);
+              const fit = j.fit;
+              const strongFit = Boolean(fit && fit.score >= 65);
+              const weakFit = Boolean(fit && fit.score < 65);
+              return (
+                <div
+                  key={j.id}
+                  className={`rounded-xl border bg-card p-4 shadow-[var(--shadow-card)] transition-colors hover:border-pulse/25 ${
+                    strongFit ? "border-[#16a34a]/25" : "border-line"
+                  }`}
+                >
+                  <div className="flex flex-wrap items-center gap-3">
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate font-medium">
+                        {j.title ?? "Untitled role"}
+                        {j.company && (
+                          <span className="ml-2 text-sm font-normal text-slate2">@ {j.company}</span>
+                        )}
+                      </p>
+                      <p className="mt-0.5 line-clamp-2 text-xs text-slate2">
+                        {j.description.slice(0, 180)}
+                      </p>
+                      <p className="mt-1 flex items-center gap-2 font-mono text-[10px] uppercase tracking-widest text-faint">
+                        <span>{j.source}</span>
+                        {j.url ? (
+                          <a
+                            href={j.url}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="inline-flex items-center gap-1 normal-case text-north hover:underline"
+                          >
+                            {new URL(j.url).hostname}
+                            <ExternalLink className="h-2.5 w-2.5" />
+                          </a>
+                        ) : null}
+                        {tracked ? ` · tracked as ${STATUS_LABELS[tracked.status]}` : ""}
+                      </p>
+                    </div>
+
+                    {fit && (
+                      <div className="flex items-center gap-3">
+                        <div className="text-right">
+                          <div className="font-display text-2xl font-bold">
+                            <span className={strongFit ? "text-[#16a34a]" : "text-amber-600"}>
+                              {fit.score}
+                            </span>
+                          </div>
+                          <div className="text-[10px] uppercase tracking-widest text-faint">
+                            {strongFit ? "ready to apply" : "needs redesign"}
+                          </div>
+                        </div>
+                        <VerdictBadge verdict={fit.verdict} />
+                      </div>
+                    )}
+
+                    <div className="flex flex-wrap items-center gap-2">
+                      {fit ? (
+                        strongFit ? (
+                          <>
+                            <button
+                              onClick={() => setKitJob(j)}
+                              className="btn-primary gap-1.5 text-xs"
+                            >
+                              <Rocket className="h-3.5 w-3.5" /> Apply now
+                            </button>
+                            <button
+                              onClick={() => setSelectedJobId(j.id)}
+                              className="btn-ghost gap-1.5 text-xs"
+                            >
+                              <PenLine className="h-3.5 w-3.5" /> Refine details
+                            </button>
+                          </>
+                        ) : (
+                          <>
+                            <button
+                              onClick={() => setSelectedJobId(j.id)}
+                              className="btn-primary gap-1.5 text-xs"
+                            >
+                              <PenLine className="h-3.5 w-3.5" /> Redesign resume first
+                            </button>
+                            <button
+                              onClick={() => setKitJob(j)}
+                              className="btn-ghost gap-1.5 text-xs"
+                            >
+                              <Sparkles className="h-3.5 w-3.5" /> Apply kit
+                            </button>
+                          </>
+                        )
+                      ) : null}
+                      <select
+                        value={tracked?.status ?? "saved"}
+                        onChange={(e) => markJob(j.id, e.target.value as TrackerStatus)}
+                        className="rounded-lg border border-line bg-bg2 px-2 py-1.5 text-xs outline-none focus:border-pulse/50"
+                        title="Move in tracker"
+                      >
+                        {(["saved", "applied", "interview", "offer", "rejected"] as const).map((s) => (
+                          <option key={s} value={s}>
+                            {STATUS_LABELS[s]}
+                          </option>
+                        ))}
+                      </select>
+                      <button
+                        onClick={() => removeJob(j.id)}
+                        className="text-faint transition-colors hover:text-pulse"
+                        title="Remove"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    </div>
+                  </div>
+
+                  {weakFit && fit && (
+                    <div className="mt-3 flex items-start gap-2 rounded-lg border border-amber-500/20 bg-amber-500/5 px-3 py-2 text-xs text-slate2">
+                      <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-500" />
+                      <p>
+                        {fit.score >= 45
+                          ? "Decent overlap, but not a slam-dunk. Redesign your resume to this role before applying to maximize your shortlist odds."
+                          : "Weak fit — key skills are missing. Redesign your resume against this posting, or spend effort on stronger matches instead."}
+                      </p>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+
+      {/* Tailor panel */}
+      {selectedJob && (
+        <TailorPanel
+          job={selectedJob}
+          parsed={parsed}
+          activeResumeName={activeResume?.name}
+          onOpenKit={() => setKitJob(selectedJob)}
+          onSaveResume={(name, text) => {
+            addResume(name, text);
+            setSavedForJob(selectedJob.id);
+            setTimeout(() => setSavedForJob(null), 1400);
+          }}
+          onPrep={() => onNavigate("prep")}
+        />
+      )}
+
+      {/* Apply kit modal */}
+      {kitJob && parsed && (
+        <ApplyKitModal
+          job={kitJob}
+          parsed={parsed}
+          email={email}
+          onClose={() => setKitJob(null)}
+          onOpenTailor={() => setSelectedJobId(kitJob.id)}
+        />
+      )}
+    </div>
+  );
+}
+
+function TailorPanel({
+  job,
+  parsed,
+  activeResumeName,
+  onOpenKit,
+  onSaveResume,
+  onPrep,
+}: {
+  job: LoadedJob;
+  parsed: ParsedResume | null;
+  activeResumeName?: string;
+  onOpenKit: () => void;
+  onSaveResume: (name: string, text: string) => void;
+  onPrep: () => void;
+}) {
+  const tailored: TailoredResume | null = useMemo(
+    () =>
+      parsed
+        ? tailorResume(parsed, {
+            title: job.title,
+            company: job.company,
+            description: job.description,
+          })
+        : null,
+    [parsed, job],
+  );
+
+  if (!tailored) return null;
+  const t: TailoredResume = tailored;
+
+  const blocks: Array<[string, string, string]> = [
+    ["summary", "Summary draft", t.summaryDraft],
+    ["pitch", "Recruiter pitch", t.pitch],
+    ["cover", "Cover letter", t.coverLetter],
+  ];
+
+  const strongFit = Boolean(job.fit && job.fit.score >= 65);
+  const resumeText = parsed ? tailoredResumeText(parsed, t) : "";
+
+  const downloadHref = () => {
+    const content = [
+      "# CareerNorth — tailored application",
+      "",
+      "## Summary draft",
+      t.summaryDraft,
+      "",
+      "## Highlight skills",
+      t.highlightSkills.join(", "),
+      "",
+      "## Bullet guidance",
+      ...t.bulletGuidance.map((b) => `- ${b}`),
+      "",
+      "## Structure notes",
+      ...t.structureNotes.map((s) => `- ${s}`),
+      "",
+      "## Recruiter pitch",
+      t.pitch,
+      "",
+      "## Cover letter",
+      "",
+      t.coverLetter.replace(new RegExp(parsed?.name ?? "__none__", "g"), parsed?.name ?? "Your Name"),
+    ].join("\n");
+    return `data:text/markdown;charset=utf-8,${encodeURIComponent(content)}`;
+  };
+
+  return (
+    <div className="mt-8">
+      <div className="flex items-center justify-between">
+        <p className="eyebrow">// redesign resume for this role</p>
+        <button onClick={onPrep} className="inline-flex items-center gap-1.5 text-sm font-medium text-pulse hover:underline">
+          <GraduationCap className="h-4 w-4" /> Prepare for the interview
+        </button>
+      </div>
+
+      {/* step indicator */}
+      <div className="mt-3 flex items-center gap-2 rounded-xl border border-line bg-card px-4 py-3 text-xs text-slate2">
+        {[
+          ["1", "Redesign resume", true],
+          ["2", "Generate apply kit", false],
+          ["3", "Apply (copy-paste)", false],
+        ].map(([n, label, active], i) => (
+          <div key={n as string} className="flex items-center gap-2">
+            {i > 0 && <span className="h-px w-6 bg-line" />}
+            <span className="flex items-center gap-1.5">
+              <span
+                className={`flex h-5 w-5 items-center justify-center rounded-full font-mono text-[10px] font-bold ${
+                  active ? "bg-gradient-to-br from-pulse to-north text-white" : "bg-bg2 text-faint"
+                }`}
+              >
+                {n}
+              </span>
+              <span className={active ? "font-medium text-ink" : "text-faint"}>{label}</span>
+            </span>
+          </div>
+        ))}
+      </div>
+
+      <div className="mt-4 rounded-2xl border border-line bg-card p-5 shadow-[var(--shadow-card)]">
+        <div className="flex flex-wrap items-center gap-2">
+          <p className="font-display font-semibold">{job.title ?? "Untitled role"}</p>
+          {job.company && <span className="text-sm text-slate2">@ {job.company}</span>}
+          {job.fit && (
+            <span
+              className={`rounded-md px-2 py-0.5 text-xs font-medium ${
+                strongFit ? "bg-[#16a34a]/10 text-[#16a34a]" : "bg-pulse/10 text-pulse"
+              }`}
+            >
+              fit {job.fit.score}/100
+            </span>
+          )}
+          <div className="ml-auto flex flex-wrap gap-2">
+            <a href={downloadHref()} download="careernorth-tailored-resume.md" className="btn-ghost gap-1.5 text-xs">
+              <Download className="h-3.5 w-3.5" /> Download draft
+            </a>
+            <button onClick={onOpenKit} className="btn-primary gap-1.5 text-xs">
+              <Sparkles className="h-3.5 w-3.5" /> Generate apply kit →
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div className="mt-4 space-y-4">
+        <div className="rounded-2xl border border-line bg-card p-5 shadow-[var(--shadow-card)]">
+          <p className="eyebrow">// highlight skills</p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            {tailored.highlightSkills.map((s) => (
+              <span key={s} className="rounded-md bg-pulse/10 px-2.5 py-1 font-mono text-xs text-pulse">
+                {s}
+              </span>
+            ))}
+          </div>
+        </div>
+
+        <div className="rounded-2xl border border-line bg-card p-5 shadow-[var(--shadow-card)]">
+          <p className="eyebrow">// structure & bullets</p>
+          <ul className="mt-3 space-y-2 text-sm text-slate2">
+            {tailored.structureNotes.map((s) => (
+              <li key={s} className="flex gap-2">
+                <span className="text-pulse">›</span> {s}
+              </li>
+            ))}
+            {tailored.bulletGuidance.map((s) => (
+              <li key={s} className="flex gap-2">
+                <span className="text-pulse">›</span> {s}
+              </li>
+            ))}
+          </ul>
+        </div>
+
+        {blocks.map(([key, label, text]) => (
+          <div key={key} className="rounded-2xl border border-line bg-card p-5 shadow-[var(--shadow-card)]">
+            <div className="flex items-center justify-between">
+              <p className="eyebrow">// {label.toLowerCase()}</p>
+              <CopyButton text={text} />
+            </div>
+            <p className="mt-3 whitespace-pre-wrap text-sm leading-relaxed text-ink">{text}</p>
+          </div>
+        ))}
+
+        {/* Build a tailored resume */}
+        <div className="rounded-2xl border border-line bg-card p-5 shadow-[var(--shadow-card)]">
+          <div className="flex items-center gap-2">
+            <FileText className="h-4 w-4 text-pulse" />
+            <p className="eyebrow">// resume for this role</p>
+          </div>
+          <p className="mt-2 text-sm text-slate2">
+            Generate a ready-to-apply resume for {job.title ?? "this role"} — your summary rewritten, skills
+            re-ordered to mirror the posting{activeResumeName ? `, based on "${activeResumeName}"` : ""}.
+          </p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <button
+              onClick={() =>
+                onSaveResume(`${(job.company ?? "role").toLowerCase().replace(/\s+/g, "-")}-resume.txt`, resumeText)
+              }
+              className="btn-primary"
+            >
+              <Check className="h-4 w-4" /> Build & save tailored resume
+            </button>
+            <CopyButton text={resumeText} label="Copy resume text" />
+            <button onClick={onOpenKit} className="btn-ghost gap-1.5 text-xs">
+              <Sparkles className="h-3.5 w-3.5" /> Open apply kit
+            </button>
+          </div>
+          <div className="mt-4 flex items-start gap-2 rounded-lg bg-bg2 p-3 text-xs text-slate2">
+            <ClipboardList className="mt-0.5 h-4 w-4 shrink-0 text-pulse" />
+            <p>
+              CareerNorth prepares every application but never submits forms for you — you review, then apply.
+              Each kit is saved to your History so you can come back to it anytime.
+            </p>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
