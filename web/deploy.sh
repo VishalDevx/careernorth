@@ -21,6 +21,7 @@ fi
 export NVM_DIR="$HOME/.nvm"
 [ -s "$NVM_DIR/nvm.sh" ] && . "$NVM_DIR/nvm.sh"
 
+npm ci --ignore-scripts --prefix ..
 npm ci
 npx prisma generate
 npx prisma db push
