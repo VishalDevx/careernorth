@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-REPO="git@github.com:VishalDevx/careernorth.git"
+REPO="https://github.com/VishalDevx/careernorth.git"
 APP_DIR="$HOME/careernorth"
 WEB_DIR="$APP_DIR/web"
 
