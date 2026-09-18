@@ -7,4 +7,4 @@ export interface LoadedJob extends JobPosting {
   fit?: ReturnType<typeof analyzeJobFit>;
 }
 
-export type Tab = "overview" | "pipeline" | "resumes" | "jobs" | "tracker" | "prep" | "profile" | "history";
+export type Tab = "overview" | "pipeline" | "resumes" | "jobs" | "tracker" | "prep" | "profile" | "history" | "apply";

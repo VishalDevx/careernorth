@@ -10,17 +10,38 @@ Your north star for the job hunt — ATS resume scoring, job-fit analysis, and t
 ```bash
 cd web
 npm install
-npx playwright install chromium   # for job search
+npx playwright install chromium   # for job search + auto-apply
 npm run dev                       # http://localhost:3000
 ```
 
-Drag your resume (PDF/TXT/MD) into the landing page or the app, get your ATS score in seconds, paste a job description or search across platforms, tailor per role, then build an apply queue for your top N best-fit jobs.
+Drag your resume (PDF/TXT/MD) into the landing page or the app, get your ATS score in seconds, paste a job description or search across platforms, tailor per role, then run **Auto Apply** to apply across platforms in one go.
 
-### Applying to jobs
+### Auto-apply (the Auto Apply tab)
+
+The dashboard's **Auto Apply** tab runs the whole application pipeline for you:
+
+1. **Discover** — searches the platforms you pick (LinkedIn, Naukri, Indeed, Cutshort, Wellfound, Instahyre, Y Combinator, RemoteOK, FlexJobs, Hired) and pulls each posting's full description.
+2. **Tailor per job** — every resume is rewritten to match that specific role. With an LLM key the summary and bullets are genuinely rewritten; without one, deterministic tailoring is used.
+3. **ATS gate** — each tailored resume is re-scored. Anything below your minimum (default **80**) is skipped. The rewrite loop keeps refining with ATS feedback until it clears the bar or gives up.
+4. **Submit** — in *Automated* mode a Playwright bot opens each posting with your saved login, uploads the tailored resume as a PDF, pastes the cover letter, and steps through the form. In *Review-each* mode it prepares the kit and stops for your approval.
+
+Setup:
+
+```bash
+# 1. Add an LLM key to web/.env.local (for real resume rewriting)
+#    OPENROUTER_API_KEY="sk-or-…"   (recommended — one key, many models)
+#    OPENAI_API_KEY="sk-…"   or   ANTHROPIC_API_KEY="sk-ant-…"
+# 2. Connect each platform once: Auto Apply → Connect platforms
+#    (a browser window opens; sign in, then the bot reuses that session)
+```
+
+Two honest caveats: automated submission is best-effort — platforms change their markup and use CAPTCHAs, so jobs the bot can't finish are marked **Review** for you to complete by hand; and mass automated applying may violate a platform's Terms of Service, so use it responsibly and respect per-account rate limits.
+
+### Applying to jobs (single)
 
 Every scored job shows the next best step:
 
-- **Strong fit (≥65)** → **Apply now** — opens a complete apply kit (tailored resume, recruiter pitch, cover letter) with copy buttons and a downloadable `.md` kit. CareerNorth never submits forms for you; you review and paste.
+- **Strong fit (≥65)** → **Apply now** — opens a complete apply kit (tailored resume, recruiter pitch, cover letter) with copy buttons and a downloadable `.md` kit. You review and paste.
 - **Weak fit (<65)** → **Redesign resume first** — tailor your resume to the posting, then generate the apply kit from the redesigned version.
 
 Every generated kit is saved to the **History** tab so you can revisit it anytime.
@@ -125,13 +146,14 @@ Sites that render client-side or require login may return fewer results — past
 
 - Resumes and job descriptions are plain text. Convert PDFs with `pdftotext` before running.
 - `jobs search` results vary by platform — several require login. It's a research aid, not a scraper guarantee. Save a JD into a text file, then run `careernorth ats`/`tailor` for the deep analysis.
-- Auto-apply is intentionally **not** included yet — see the roadmap.
+- Auto-apply reuses a local Playwright profile at `~/.careernorth/playwright-profile` for platform sessions. Screenshots of each submission are shown in the run log.
 
 ## Roadmap
 
-- [ ] LLM polish pass (OpenAI-compatible) for summary / cover-letter rewrites
+- [x] LLM polish pass (OpenAI/Anthropic) for summary / cover-letter / resume rewrites
+- [x] Auto-apply: discover → tailor → ATS≥80 gate → submit across platforms
 - [ ] Batch analysis: feed N job descriptions, get a ranked shortlist
-- [ ] `jobs apply` per-platform automation (opt-in, with approvals and rate limits)
+- [ ] `jobs apply` per-platform automation via CLI
 - [ ] PDF resume parsing built in
 - [ ] Weekly resume score tracking (did your score improve?)
 - [ ] Activity timeline in the History tab (interviews, offers, rejection reasons)

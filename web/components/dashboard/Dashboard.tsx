@@ -21,6 +21,7 @@ import {
   ArrowLeft,
   History,
   Workflow,
+  Rocket,
 } from "lucide-react";
 import { parseResume } from "@core/resume/parser";
 import type { ParsedResume } from "@core/resume/parser";
@@ -37,6 +38,7 @@ import TrackerTab from "./TrackerTab";
 import PrepTab from "./PrepTab";
 import ProfileTab from "./ProfileTab";
 import HistoryTab from "./HistoryTab";
+import ApplyBotTab from "./ApplyBotTab";
 import Onboarding from "./Onboarding";
 
 interface DashboardCtxValue {
@@ -77,6 +79,7 @@ const TABS: Array<{ id: Tab; label: string; icon: typeof LayoutDashboard }> = [
   { id: "pipeline", label: "Pipeline", icon: Workflow },
   { id: "resumes", label: "Resumes", icon: FileText },
   { id: "jobs", label: "Jobs", icon: Search },
+  { id: "apply", label: "Auto Apply", icon: Rocket },
   { id: "tracker", label: "Tracker", icon: KanbanSquare },
   { id: "prep", label: "Interview Prep", icon: GraduationCap },
   { id: "profile", label: "Profile", icon: UserCircle },
@@ -314,6 +317,7 @@ export default function Dashboard({ email, name, image }: { email: string; name:
             {tab === "pipeline" && <PipelineTab onNavigate={setTab} />}
             {tab === "resumes" && <ResumesTab />}
             {tab === "jobs" && <JobsTab onNavigate={setTab} />}
+            {tab === "apply" && <ApplyBotTab />}
             {tab === "tracker" && <TrackerTab />}
             {tab === "prep" && <PrepTab />}
             {tab === "profile" && <ProfileTab />}
