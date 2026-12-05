@@ -88,7 +88,7 @@ export default function HeroDropzone() {
       <input
         ref={inputRef}
         type="file"
-        accept=".pdf,.txt,.md,.docx"
+        accept=".pdf,.txt,.md"
         className="hidden"
         onChange={onSelect}
       />

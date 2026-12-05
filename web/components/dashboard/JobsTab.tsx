@@ -15,8 +15,9 @@ import {
   ClipboardList,
   Sparkles,
   AlertTriangle,
+  MapPin,
+  Wallet,
 } from "lucide-react";
-import { analyzeJobFit } from "@core/jobs/fit";
 import { tailorResume } from "@core/tailor/tailor";
 import type { TailoredResume } from "@core/tailor/tailor";
 import type { ParsedResume } from "@core/resume/parser";
@@ -24,23 +25,37 @@ import { useDashboard } from "./Dashboard";
 import { Heading, EmptyState, CopyButton, Card, VerdictBadge } from "./shared";
 import ApplyKitModal from "./ApplyKitModal";
 import { tailoredResumeText } from "@/lib/kit";
+import { guessJobMeta, safeHost } from "@/lib/jd";
 import type { LoadedJob, Tab } from "./types";
 import type { TrackerStatus } from "@/lib/user-store";
 
-const PLATFORMS = [
-  "google",
-  "linkedin",
-  "naukri",
-  "indeed",
-  "glassdoor",
-  "cutshort",
-  "wellfound",
-  "instahyre",
-  "ycombinator",
-  "remoteok",
-  "flexjobs",
-  "hired",
+const SOURCES = [
+  { id: "remotive", label: "Remotive" },
+  { id: "remoteok", label: "RemoteOK" },
+  { id: "himalayas", label: "Himalayas" },
+  { id: "jobicy", label: "Jobicy" },
+  { id: "arbeitnow", label: "Arbeitnow" },
+  { id: "linkedin", label: "LinkedIn (beta)" },
 ] as const;
+type SourceId = (typeof SOURCES)[number]["id"];
+const DEFAULT_SOURCES: SourceId[] = ["remotive", "remoteok", "himalayas", "jobicy", "arbeitnow"];
+
+interface SearchResponse {
+  jobs?: Array<{
+    id: string;
+    title: string;
+    company?: string;
+    location?: string;
+    url: string;
+    description: string;
+    source: string;
+    postedAt?: string;
+    salary?: string;
+  }>;
+  sources?: Array<{ source: string; ok: boolean; count: number; error?: string }>;
+  links?: Array<{ id: string; label: string; url: string }>;
+  error?: string;
+}
 
 const STATUS_LABELS: Record<TrackerStatus, string> = {
   saved: "Saved",
@@ -66,58 +81,79 @@ export default function JobsTab({ onNavigate }: { onNavigate: (t: Tab) => void }
     addResume,
   } = useDashboard();
 
+  const { profile } = useDashboard();
   const [jdText, setJdText] = useState("");
-  const [query, setQuery] = useState("");
-  const [platform, setPlatform] = useState<(typeof PLATFORMS)[number]>("google");
+  const [jdTitle, setJdTitle] = useState("");
+  const [jdCompany, setJdCompany] = useState("");
+  const [jdUrl, setJdUrl] = useState("");
+  const [query, setQuery] = useState(() => profile.targetRole || "");
+  const [location, setLocation] = useState("");
+  const [sources, setSources] = useState<SourceId[]>(DEFAULT_SOURCES);
   const [searching, setSearching] = useState(false);
   const [searchError, setSearchError] = useState<string | null>(null);
+  const [searchInfo, setSearchInfo] = useState<string | null>(null);
+  const [boardLinks, setBoardLinks] = useState<SearchResponse["links"]>([]);
   const [savedForJob, setSavedForJob] = useState<string | null>(null);
   const [kitJob, setKitJob] = useState<LoadedJob | null>(null);
 
   const selectedJob = jobs.find((j) => j.id === selectedJobId) ?? null;
-
-  function withFit(job: LoadedJob): LoadedJob {
-    if (!parsed) return job;
-    return {
-      ...job,
-      fit: analyzeJobFit(parsed, {
-        title: job.title,
-        company: job.company,
-        description: job.description,
-      }),
-    };
-  }
+  const guessed = useMemo(() => guessJobMeta(jdText), [jdText]);
 
   function addPasted() {
     if (jdText.trim().length < 40) return;
     const job: LoadedJob = {
       id: `paste-${Date.now()}`,
-      description: jdText,
+      title: jdTitle.trim() || guessed.title,
+      company: jdCompany.trim() || guessed.company,
+      url: safeHost(jdUrl.trim()) ? jdUrl.trim() : undefined,
+      description: jdText.trim(),
       source: "pasted",
+      addedAt: Date.now(),
     };
-    addJobs([withFit(job)]);
+    addJobs([job]);
     setJdText("");
+    setJdTitle("");
+    setJdCompany("");
+    setJdUrl("");
+    setSelectedJobId(null);
+  }
+
+  function toggleSource(id: SourceId) {
+    setSources((prev) => (prev.includes(id) ? prev.filter((s) => s !== id) : [...prev, id]));
   }
 
   async function search() {
-    if (!query.trim()) return;
+    const q = query.trim();
+    if (q.length < 2 || sources.length === 0) return;
     setSearching(true);
     setSearchError(null);
+    setSearchInfo(null);
     try {
-      const res = await fetch(
-        `/api/search?q=${encodeURIComponent(query)}&platform=${platform}`,
-      );
-      const data = (await res.json()) as {
-        jobs: Array<{ title?: string; url?: string; description: string }>;
-      };
-      const next = data.jobs.map((j) =>
-        withFit({ ...j, source: "search" } as LoadedJob),
-      );
-      addJobs(next);
-    } catch (err) {
-      setSearchError(
-        err instanceof Error ? err.message : "Search failed. Try pasting a job description instead.",
-      );
+      const params = new URLSearchParams({ q, sources: sources.join(",") });
+      if (location.trim()) params.set("location", location.trim());
+      const res = await fetch(`/api/search?${params}`);
+      const data = (await res.json().catch(() => ({}))) as SearchResponse;
+      setBoardLinks(data.links ?? []);
+      if (!res.ok || data.error) {
+        setSearchError(data.error ?? `Search failed (HTTP ${res.status}).`);
+      }
+      const found = data.jobs ?? [];
+      const before = new Set(jobs.map((j) => j.id));
+      const fresh = found.filter((j) => !before.has(j.id));
+      addJobs(found.map((j) => ({ ...j, addedAt: Date.now() })));
+      const failed = (data.sources ?? []).filter((s) => !s.ok).map((s) => s.source);
+      if (found.length === 0 && !data.error) {
+        setSearchInfo(
+          `No matching roles on the selected boards. Try a broader title (e.g. "frontend developer"), remove the location, or use the board links below.`,
+        );
+      } else if (found.length > 0) {
+        setSearchInfo(
+          `Found ${found.length} role${found.length === 1 ? "" : "s"} (${fresh.length} new) — ranked by fit below.` +
+            (failed.length ? ` ${failed.join(", ")} didn't respond.` : ""),
+        );
+      }
+    } catch {
+      setSearchError("Couldn't reach the server. Check your connection and try again.");
     } finally {
       setSearching(false);
     }
@@ -151,51 +187,98 @@ export default function JobsTab({ onNavigate }: { onNavigate: (t: Tab) => void }
           <textarea
             value={jdText}
             onChange={(e) => setJdText(e.target.value)}
-            placeholder="Paste a job description here…"
-            className={`${inputCls} mt-3 h-28 resize-none`}
+            placeholder="Paste a job description from any site — LinkedIn, Naukri, a company careers page…"
+            className={`${inputCls} mt-3 h-28 resize-y`}
+          />
+          <div className="mt-2 grid gap-2 sm:grid-cols-2">
+            <input
+              value={jdTitle}
+              onChange={(e) => setJdTitle(e.target.value)}
+              placeholder={guessed.title ? `Title: ${guessed.title}` : "Job title (optional)"}
+              className={inputCls}
+            />
+            <input
+              value={jdCompany}
+              onChange={(e) => setJdCompany(e.target.value)}
+              placeholder={guessed.company ? `Company: ${guessed.company}` : "Company (optional)"}
+              className={inputCls}
+            />
+          </div>
+          <input
+            value={jdUrl}
+            onChange={(e) => setJdUrl(e.target.value)}
+            placeholder="Job link (optional) — https://…"
+            className={`${inputCls} mt-2`}
           />
           <button
             onClick={addPasted}
-            disabled={jdText.trim().length < 40 || !parsed}
+            disabled={jdText.trim().length < 40}
             className="btn-primary mt-3 disabled:opacity-40"
           >
-            Score this job
+            Add &amp; score this job
           </button>
         </Card>
 
         <Card>
-          <p className="eyebrow">// search platforms</p>
+          <p className="eyebrow">// search job boards</p>
           <input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={(e) => e.key === "Enter" && search()}
-            placeholder="e.g. senior backend engineer remote"
+            placeholder="e.g. react developer"
             className={`${inputCls} mt-3`}
           />
+          <input
+            value={location}
+            onChange={(e) => setLocation(e.target.value)}
+            onKeyDown={(e) => e.key === "Enter" && search()}
+            placeholder="Location (optional) — e.g. India, Germany, Remote"
+            className={`${inputCls} mt-2`}
+          />
           <div className="mt-2.5 flex flex-wrap gap-1.5">
-            {PLATFORMS.map((p) => (
+            {SOURCES.map((p) => (
               <button
-                key={p}
-                onClick={() => setPlatform(p)}
+                key={p.id}
+                onClick={() => toggleSource(p.id)}
+                aria-pressed={sources.includes(p.id)}
                 className={`rounded-md px-2.5 py-1 font-mono text-[11px] uppercase tracking-wide transition-colors ${
-                  platform === p
-                    ? "bg-pulse/10 text-pulse"
-                    : "bg-bg2 text-faint hover:text-slate2"
+                  sources.includes(p.id) ? "bg-pulse/10 text-pulse" : "bg-bg2 text-faint hover:text-slate2"
                 }`}
               >
-                {p}
+                {p.label}
               </button>
             ))}
           </div>
           <button
             onClick={search}
-            disabled={searching || !query.trim()}
+            disabled={searching || query.trim().length < 2 || sources.length === 0}
             className="btn-primary mt-3 disabled:opacity-40"
           >
             {searching ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}
             {searching ? "Searching…" : "Search & score"}
           </button>
           {searchError && <p className="mt-3 text-xs text-cyber">{searchError}</p>}
+          {searchInfo && <p className="mt-3 text-xs text-slate2">{searchInfo}</p>}
+          {boardLinks && boardLinks.length > 0 && (
+            <div className="mt-3 border-t border-line pt-3">
+              <p className="text-[11px] text-faint">
+                Also search these boards, then paste a description you like:
+              </p>
+              <div className="mt-1.5 flex flex-wrap gap-x-3 gap-y-1">
+                {boardLinks.map((l) => (
+                  <a
+                    key={l.id}
+                    href={l.url}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1 text-xs text-north hover:underline"
+                  >
+                    {l.label} <ExternalLink className="h-3 w-3" />
+                  </a>
+                ))}
+              </div>
+            </div>
+          )}
         </Card>
       </div>
 
@@ -240,16 +323,30 @@ export default function JobsTab({ onNavigate }: { onNavigate: (t: Tab) => void }
                       <p className="mt-0.5 line-clamp-2 text-xs text-slate2">
                         {j.description.slice(0, 180)}
                       </p>
+                      {(j.location || j.salary) && (
+                        <p className="mt-1 flex flex-wrap items-center gap-3 text-xs text-slate2">
+                          {j.location && (
+                            <span className="inline-flex items-center gap-1">
+                              <MapPin className="h-3 w-3" /> {j.location}
+                            </span>
+                          )}
+                          {j.salary && (
+                            <span className="inline-flex items-center gap-1">
+                              <Wallet className="h-3 w-3" /> {j.salary}
+                            </span>
+                          )}
+                        </p>
+                      )}
                       <p className="mt-1 flex items-center gap-2 font-mono text-[10px] uppercase tracking-widest text-faint">
                         <span>{j.source}</span>
-                        {j.url ? (
+                        {safeHost(j.url) ? (
                           <a
                             href={j.url}
                             target="_blank"
                             rel="noreferrer"
                             className="inline-flex items-center gap-1 normal-case text-north hover:underline"
                           >
-                            {new URL(j.url).hostname}
+                            {safeHost(j.url)}
                             <ExternalLink className="h-2.5 w-2.5" />
                           </a>
                         ) : null}

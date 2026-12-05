@@ -1,81 +1,54 @@
 import { NextRequest, NextResponse } from "next/server";
+import { auth } from "@/auth";
+import { API_SOURCES, LINK_PLATFORMS, searchJobs, type ApiSource } from "@core/jobs/sources";
 
 export const dynamic = "force-dynamic";
 
-const PLATFORMS: Record<string, (q: string) => string> = {
-  google: (q) =>
-    `https://www.google.com/search?q=${encodeURIComponent(q)}+job+site:linkedin.com+OR+site:naukri.com+OR+site:indeed.com+OR+site:glassdoor.com+OR+site:cutshort.io+OR+site:wellfound.com+OR+site:instahyre.com+OR+site:workatastartup.com+OR+site:remoteok.com+OR+site:flexjobs.com+OR+site:hired.com`,
-  linkedin: (q) => `https://www.linkedin.com/jobs/search?keywords=${encodeURIComponent(q)}`,
-  naukri: (q) => `https://www.naukri.com/${encodeURIComponent(q.replace(/\s+/g, "-"))}-jobs`,
-  indeed: (q) => `https://in.indeed.com/jobs?q=${encodeURIComponent(q)}`,
-  glassdoor: (q) => `https://www.glassdoor.com/Job/jobs.htm?sc.keyword=${encodeURIComponent(q)}`,
-  cutshort: (q) => `https://cutshort.io/jobs?q=${encodeURIComponent(q)}`,
-  wellfound: (q) => `https://wellfound.com/role/jobs?q=${encodeURIComponent(q)}`,
-  instahyre: (q) => `https://www.instahyre.com/search-jobs/?keywords=${encodeURIComponent(q)}`,
-  ycombinator: (q) => `https://www.workatastartup.com/jobs?query=${encodeURIComponent(q)}`,
-  remoteok: (q) => `https://remoteok.com/?search=${encodeURIComponent(q)}`,
-  flexjobs: (q) => `https://www.flexjobs.com/search?search=${encodeURIComponent(q)}`,
-  hired: (q) => `https://hired.com/search?q=${encodeURIComponent(q)}`,
-};
-
+/**
+ * GET /api/search?q=react developer&sources=remotive,linkedin&location=India
+ *
+ * Returns scored-ready jobs from public job APIs plus deep links for boards
+ * without an API (Naukri, Indeed, …) so the user can paste those descriptions.
+ */
 export async function GET(request: NextRequest) {
-  const q = request.nextUrl.searchParams.get("q")?.trim() ?? "";
-  const platform = request.nextUrl.searchParams.get("platform") ?? "google";
+  const session = await auth();
+  if (!session?.user) return NextResponse.json({ jobs: [], error: "Sign in to search." }, { status: 401 });
 
-  if (!q) {
-    return NextResponse.json({ jobs: [], error: "Missing query." }, { status: 400 });
+  const params = request.nextUrl.searchParams;
+  const q = (params.get("q") ?? "").trim().slice(0, 120);
+  const location = (params.get("location") ?? "").trim().slice(0, 60);
+  if (q.length < 2) {
+    return NextResponse.json({ jobs: [], error: "Type a role or skill to search for." }, { status: 400 });
   }
 
-  const url = PLATFORMS[platform]?.(q) ?? PLATFORMS.google(q);
+  const requested = (params.get("sources") ?? "")
+    .split(",")
+    .map((s) => s.trim().toLowerCase())
+    .filter((s): s is ApiSource => (API_SOURCES as readonly string[]).includes(s));
+
+  const links = Object.entries(LINK_PLATFORMS).map(([id, p]) => ({
+    id,
+    label: p.label,
+    url: p.url(q, location),
+  }));
 
   try {
-    const { chromium } = await import("playwright");
-    const browser = await chromium.launch({ headless: true });
-    try {
-      const page = await browser.newPage({ userAgent: "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122 Safari/537.36" });
-      await page.goto(url, { waitUntil: "domcontentloaded", timeout: 45_000 });
-      await page.waitForTimeout(4500);
-
-      const raw = await page.evaluate(() => {
-        const out: Array<{ title: string; link: string; snippet: string }> = [];
-        const seen = new Set<string>();
-        for (const a of Array.from(document.querySelectorAll("a"))) {
-          const title = (a.innerText || "").replace(/\s+/g, " ").trim();
-          const href = a.getAttribute("href") || "";
-          if (!title || title.length < 14) continue;
-          if (!/^https?:\/\//.test(href)) continue;
-          if (seen.has(title)) continue;
-          seen.add(title);
-          const snippet = (a.parentElement?.parentElement?.parentElement?.innerText || "")
-            .replace(/\s+/g, " ")
-            .trim()
-            .slice(0, 400);
-          out.push({ title, link: href, snippet });
-        }
-        return out.slice(0, 12);
-      });
-
-      const jobs = raw
-        .filter((r) => r.snippet && r.snippet.length > 60)
-        .map((r) => ({
-          title: r.title,
-          url: r.link,
-          description: `${r.snippet}\n\nSource: ${new URL(r.link).hostname} — ${r.title}`,
-        }));
-
-      return NextResponse.json({ jobs, platform, query: q });
-    } finally {
-      await browser.close().catch(() => {});
-    }
+    const { jobs, sources } = await searchJobs(q, { sources: requested, location });
+    const failed = sources.filter((s) => !s.ok);
+    return NextResponse.json({
+      jobs,
+      sources,
+      links,
+      query: q,
+      error:
+        jobs.length === 0 && failed.length === sources.length
+          ? "Every job board failed to respond. Check your internet connection and try again."
+          : undefined,
+    });
   } catch (err) {
+    console.error("[search] failed", err);
     return NextResponse.json(
-      {
-        jobs: [],
-        error:
-          err instanceof Error && /executable doesn't exist|browserType\.launch/.test(err.message)
-            ? "Playwright chromium is not installed. Run: npx playwright install chromium"
-            : "Search failed. Try pasting a job description instead.",
-      },
+      { jobs: [], sources: [], links, error: "Search failed. Try again, or paste a job description instead." },
       { status: 500 },
     );
   }

@@ -19,5 +19,11 @@ export default async function LoginPage() {
     ),
   };
 
-  return <LoginForm configured={configured} dbConfigured={isDbConfigured()} />;
+  return (
+    <LoginForm
+      configured={configured}
+      dbConfigured={isDbConfigured()}
+      dbSetupAllowed={process.env.NODE_ENV !== "production" || process.env.ALLOW_DB_SETUP === "true"}
+    />
+  );
 }

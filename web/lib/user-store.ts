@@ -60,7 +60,11 @@ function read<T>(email: string, k: string, fallback: T): T {
 
 function write(email: string, k: string, value: unknown) {
   if (typeof window === "undefined") return;
-  localStorage.setItem(key(email, k), JSON.stringify(value));
+  try {
+    localStorage.setItem(key(email, k), JSON.stringify(value));
+  } catch {
+    // Quota exceeded or storage disabled (private mode): keep working in memory.
+  }
 }
 
 export function getProfile(email: string): UserProfile {
@@ -112,6 +116,24 @@ export function getDailyGoal(email: string): number {
 
 export function setDailyGoal(email: string, n: number) {
   write(email, "goal", Math.max(1, Math.min(100, Math.round(n))));
+}
+
+export interface WorkspaceSnapshot {
+  profile: UserProfile;
+  resumes: StoredResume[];
+  activeResumeId: string | null;
+  jobs: unknown[];
+  tracker: TrackerEntry[];
+  goal: number;
+}
+
+/** When this browser last changed the workspace (ms). Used to resolve sync conflicts. */
+export function getLocalUpdatedAt(email: string): number {
+  return read<number>(email, "updated-at", 0);
+}
+
+export function setLocalUpdatedAt(email: string, ts: number) {
+  write(email, "updated-at", ts);
 }
 
 export function clearUserData(email: string) {

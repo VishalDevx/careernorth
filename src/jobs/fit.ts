@@ -43,16 +43,16 @@ export function analyzeJobFit(resume: ParsedResume, job: JobPosting): JobFit {
 
   // Coverage of required skills.
   const uniqueJd = new Set(jdSkills);
-  const coverage = uniqueJd.size === 0 ? 0 : matched.length / uniqueJd.size;
+  // No recognizable skills (e.g. a non-tech posting) is neutral, not a zero.
+  const coverage = uniqueJd.size === 0 ? 0.5 : matched.length / uniqueJd.size;
 
   // Experience depth signal from resume.
-  const expText = resume.sections.find((s) => s.title === "Experience")?.text ?? "";
-  const years = extractYears(expText, jd);
-  const hasEducation = resume.sections.some((s) => s.title === "Education");
+  const years = experienceVsJob(resume.yearsExperience, jd);
+  const hasEducation = resume.sections.some((s) => s.kind === "education");
   const educationMatch = jobRequiresDegree(jd) ? hasEducation : true;
 
   let score = Math.round(coverage * 70);
-  score += Math.min(15, Math.round((years.relative ?? 1) * 15));
+  score += Math.min(15, Math.round(Math.min(1, years.relative ?? 1) * 15));
   if (educationMatch) score += 5;
   if (coverage >= 0.6) score += 10; // bonus for strong overlap
   score = Math.max(0, Math.min(100, score));
@@ -90,19 +90,11 @@ function jobRequiresDegree(jd: string): boolean {
   return /\b(bachelor'?s|master'?s|b\.?s\.?|m\.?s\.?|b\.?tech|m\.?tech|degree)\b/.test(jd);
 }
 
-function extractYears(expText: string, jd: string): { expected: number; relative: number | null } {
-  const yearsInText = new Set<number>();
-  for (const m of expText.matchAll(/(\d{1,2})\s*\+?\s*years?/gi)) yearsInText.add(Number(m[1]));
-  for (const m of expText.matchAll(/(\d{4})\s*[-–—]\s*(\d{4})/g)) {
-    yearsInText.add(Math.max(0, Number(m[2]) - Number(m[1])));
-  }
-
+function experienceVsJob(resumeYears: number, jd: string): { expected: number; relative: number | null } {
   let expected = 0;
-  const jdMatch = jd.match(/(\d{1,2})\s*\+?\s*years?(?:\s+of)?\s+(?:experience|work)/);
+  const jdMatch = jd.match(/(\d{1,2})\s*\+?\s*(?:-\s*\d{1,2}\s*)?(?:years?|yrs?)(?:\s+of)?(?:\s+\w+){0,3}\s+(?:experience|work)/);
   if (jdMatch) expected = Number(jdMatch[1]);
-
-  if (yearsInText.size === 0) return { expected, relative: null };
-  const best = Math.max(...yearsInText);
-  if (expected === 0) return { expected, relative: 1 };
-  return { expected, relative: best / expected };
+  if (expected === 0) return { expected, relative: null };
+  if (resumeYears <= 0) return { expected, relative: null };
+  return { expected, relative: resumeYears / expected };
 }

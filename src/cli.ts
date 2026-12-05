@@ -7,6 +7,7 @@ import { analyzeJobFit } from "./jobs/fit.js";
 import { tailorResume } from "./tailor/tailor.js";
 import type { TailoredResume } from "./tailor/tailor.js";
 import { printAtsReport, printJobFit, printTailored } from "./report.js";
+import { API_SOURCES, LINK_PLATFORMS, searchJobs, type ApiSource } from "./jobs/sources.js";
 
 const HELP = `
 CareerNorth — your north star for the job hunt.
@@ -17,8 +18,11 @@ Usage:
   careernorth match <resume.txt> <jd.txt>          Job fit: score, gaps, verdict
   careernorth tailor <resume.txt> <jd.txt>         Tailored resume + pitch + cover letter
                      [--title "Role"] [--company "Co"]
-  careernorth jobs search <query>                  Browse platforms for matching roles
-                     [--platform linkedin|naukri|indeed|glassdoor|cutshort|wellfound|instahyre|ycombinator|remoteok|flexjobs|hired|google]
+  careernorth jobs search <query>                  Search job boards (full descriptions saved)
+                     [--platform remotive,remoteok,himalayas,jobicy,arbeitnow,linkedin]
+                     [--location "India"]
+                     Boards without an API (naukri, indeed, glassdoor, wellfound, …)
+                     print a ready-made search link instead.
   careernorth init                                 Explain setup
   careernorth --help                               This help
 
@@ -85,7 +89,7 @@ async function main(): Promise<void> {
       if (rest[0] === "search") {
         const query = rest[1];
         if (!query) return fail("jobs search <query>");
-        await runJobSearch(query, flagValue(rest.slice(2), "--platform"));
+        await runJobSearch(query, flagValue(rest.slice(2), "--platform"), flagValue(rest.slice(2), "--location"));
         return;
       }
       return fail("jobs search <query> — browse platforms for roles");
@@ -113,7 +117,7 @@ CareerNorth setup:
   3. Paste a job description into a file (jd.txt) and compare:
                                    careernorth ats resume.txt jd.txt
   4. Tailored drafts:              careernorth tailor resume.txt jd.txt --title "Senior Backend Engineer" --company "Acme"
-  5. Browse roles:                 careernorth jobs search "senior backend engineer remote"
+  5. Find roles:                   careernorth jobs search "senior backend engineer" --location Remote
 
 Outputs are saved to ~/.careernorth/ (tailored drafts, search results).
 `);
@@ -149,90 +153,40 @@ function saveTailored(t: TailoredResume, name?: string): string {
   return file;
 }
 
-async function runJobSearch(query: string, platform?: string): Promise<void> {
-  const { chromium } = await import("playwright");
-  const url = platformUrl(platform ?? "google", query);
+async function runJobSearch(query: string, platform?: string, location?: string): Promise<void> {
+  const sources = platform
+    ? platform.split(",").filter((p): p is ApiSource => (API_SOURCES as readonly string[]).includes(p))
+    : [];
+  if (platform && sources.length === 0 && LINK_PLATFORMS[platform]) {
+    console.log(`${LINK_PLATFORMS[platform].label} has no public API. Open this search, then save a job description to a file:`);
+    console.log(LINK_PLATFORMS[platform].url(query, location ?? ""));
+    return;
+  }
+
+  console.log(`Searching ${sources.length ? sources.join(", ") : "all boards"} for: ${query}${location ? ` in ${location}` : ""}`);
+  const { jobs, sources: report } = await searchJobs(query, { sources, location });
+  for (const s of report) {
+    console.log(`  ${s.ok ? "✓" : "✗"} ${s.source.padEnd(10)} ${s.ok ? `${s.count} matches` : s.error ?? "failed"}`);
+  }
+
+  if (jobs.length === 0) {
+    console.log("\nNo matching roles. Try a broader query, or one of these boards:");
+    for (const [, p] of Object.entries(LINK_PLATFORMS)) console.log(`  ${p.label.padEnd(18)} ${p.url(query, location ?? "")}`);
+    return;
+  }
+
+  console.log(`\nTop ${Math.min(15, jobs.length)} of ${jobs.length}:\n`);
+  jobs.slice(0, 15).forEach((j, i) => {
+    console.log(`${i + 1}. ${j.title}${j.company ? ` — ${j.company}` : ""}`);
+    console.log(`   ${[j.location, j.salary, j.source].filter(Boolean).join(" · ")}`);
+    console.log(`   ${j.url}\n`);
+  });
+
   const dir = join(homedir(), ".careernorth");
   mkdirSync(dir, { recursive: true });
-
-  console.log(`Searching ${platform ?? "google"} for: ${query}`);
-  console.log(url);
-
-  const browser = await chromium.launch({ headless: true });
-  try {
-    const page = await browser.newPage();
-    await page.goto(url, { waitUntil: "domcontentloaded", timeout: 45_000 });
-    await page.waitForTimeout(4000);
-
-    const results = await page.evaluate(() => {
-      const out: Array<{ title: string; link: string; snippet: string }> = [];
-      const seen = new Set<string>();
-      const anchors = Array.from(document.querySelectorAll("a"));
-      for (const a of anchors) {
-        const title = (a.innerText || "").replace(/\s+/g, " ").trim();
-        const href = (a.getAttribute("href") || "").trim();
-        if (!title || title.length < 12) continue;
-        if (!/^https?:\/\//.test(href)) continue;
-        if (seen.has(title)) continue;
-        seen.add(title);
-        const snippet = (a.parentElement?.parentElement?.parentElement?.innerText || "")
-          .replace(/\s+/g, " ")
-          .trim()
-          .slice(0, 300);
-        out.push({ title, link: href, snippet });
-      }
-      return out.slice(0, 15);
-    });
-
-    if (results.length === 0) {
-      console.log("\nNo listings extracted — the platform likely requires a login or shows dynamic content.");
-      console.log("Tip: run with --platform google for broader results, then save a JD into a file and run careernorth match.");
-    } else {
-      console.log(`\nTop ${results.length} results:\n`);
-      results.forEach((r, i) => {
-        console.log(`${i + 1}. ${r.title}`);
-        console.log(`   ${r.link}`);
-        if (r.snippet) console.log(`   ${r.snippet}`);
-        console.log("");
-      });
-    }
-
-    const file = join(dir, `search-${platform ?? "google"}-${Date.now()}.json`);
-    writeFileSync(file, JSON.stringify(results, null, 2), "utf-8");
-    console.log(`Saved results to ${file}`);
-  } finally {
-    await browser.close().catch(() => {});
-  }
-}
-
-function platformUrl(platform: string, query: string): string {
-  const q = encodeURIComponent(query);
-  switch (platform) {
-    case "linkedin":
-      return `https://www.linkedin.com/jobs/search?keywords=${q}`;
-    case "naukri":
-      return `https://www.naukri.com/${q.replace(/\s+/g, "-")}-jobs`;
-    case "indeed":
-      return `https://in.indeed.com/jobs?q=${q}`;
-    case "glassdoor":
-      return `https://www.glassdoor.com/Job/jobs.htm?sc.keyword=${q}`;
-    case "cutshort":
-      return `https://cutshort.io/jobs?q=${q}`;
-    case "wellfound":
-      return `https://wellfound.com/role/jobs?q=${q}`;
-    case "instahyre":
-      return `https://www.instahyre.com/search-jobs/?keywords=${q}`;
-    case "ycombinator":
-      return `https://www.workatastartup.com/jobs?query=${q}`;
-    case "remoteok":
-      return `https://remoteok.com/?search=${q}`;
-    case "flexjobs":
-      return `https://www.flexjobs.com/search?search=${q}`;
-    case "hired":
-      return `https://hired.com/search?q=${q}`;
-    default:
-      return `https://www.google.com/search?q=${q}+job+site:linkedin.com+OR+site:naukri.com+OR+site:indeed.com+OR+site:glassdoor.com+OR+site:cutshort.io+OR+site:wellfound.com+OR+site:instahyre.com+OR+site:workatastartup.com+OR+site:remoteok.com+OR+site:flexjobs.com+OR+site:hired.com`;
-  }
+  const file = join(dir, `search-${Date.now()}.json`);
+  writeFileSync(file, JSON.stringify(jobs, null, 2), "utf-8");
+  console.log(`Saved ${jobs.length} jobs (with full descriptions) to ${file}`);
 }
 
 main().catch((err) => {

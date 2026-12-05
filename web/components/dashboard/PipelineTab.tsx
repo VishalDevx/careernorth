@@ -13,11 +13,11 @@ import {
   AlertTriangle,
   ArrowRight,
 } from "lucide-react";
-import { analyzeJobFit } from "@core/jobs/fit";
 import { useDashboard } from "./Dashboard";
 import { Heading, EmptyState, Card, VerdictBadge } from "./shared";
 import ApplyKitModal from "./ApplyKitModal";
 import { buildApplyKit } from "@/lib/kit";
+import { safeHost } from "@/lib/jd";
 import { saveApplyKit, listHistory } from "@/lib/history";
 import { getDailyGoal, setDailyGoal } from "@/lib/user-store";
 import type { LoadedJob, Tab } from "./types";
@@ -305,14 +305,14 @@ export default function PipelineTab({ onNavigate }: { onNavigate: (t: Tab) => vo
                       </p>
                       <p className="mt-1 flex items-center gap-2 font-mono text-[10px] uppercase tracking-widest text-faint">
                         <span>{j.source}</span>
-                        {j.url ? (
+                        {safeHost(j.url) ? (
                           <a
                             href={j.url}
                             target="_blank"
                             rel="noreferrer"
                             className="inline-flex items-center gap-1 normal-case text-north hover:underline"
                           >
-                            {new URL(j.url).hostname}
+                            {safeHost(j.url)}
                             <ExternalLink className="h-2.5 w-2.5" />
                           </a>
                         ) : null}

@@ -60,15 +60,20 @@ const inputCls =
 function LoginForm({
   configured,
   dbConfigured,
+  dbSetupAllowed,
 }: {
   configured: { google: boolean; github: boolean; linkedin: boolean };
   dbConfigured: boolean;
+  dbSetupAllowed: boolean;
 }) {
   const router = useRouter();
   const params = useSearchParams();
-  const next = params.get("next") ?? "/app";
+  // Only allow same-site paths, never "//evil.com" or "https://…" (open redirect).
+  const rawNext = params.get("next") ?? "/app";
+  const next = rawNext.startsWith("/") && !rawNext.startsWith("//") ? rawNext : "/app";
 
-  const [mode, setMode] = useState<"password" | "demo">("password");
+  // Without a database, password accounts can't work — start on the demo tab.
+  const [mode, setMode] = useState<"password" | "demo">(dbConfigured ? "password" : "demo");
   const [authMode, setAuthMode] = useState<"signin" | "signup">("signin");
 
   const [identifier, setIdentifier] = useState("");
@@ -363,7 +368,15 @@ function LoginForm({
                   </button>
                 </div>
 
-                {!dbConfigured && (
+                {!dbConfigured && !dbSetupAllowed && (
+                  <div className="mt-4 rounded-lg border border-north/25 bg-north/5 p-3 text-[11px] leading-relaxed text-slate2">
+                    Username &amp; password accounts need a database, and this server doesn&apos;t have one
+                    configured (set <code className="font-mono">DATABASE_URL</code>). Use the demo account or a
+                    social sign-in for now.
+                  </div>
+                )}
+
+                {!dbConfigured && dbSetupAllowed && (
                   <div className="mt-4 rounded-lg border border-north/25 bg-north/5 p-3">
                     <p className="text-xs font-medium text-ink">Connect your database</p>
                     <p className="mt-1 text-[11px] leading-relaxed text-slate2">
@@ -511,8 +524,8 @@ function LoginForm({
                   </button>
                 </form>
                 <p className="mt-3 text-center text-xs text-faint">
-                  The demo account creates a private workspace from your email — no
-                  password, no database.
+                  No password needed. Demo data is saved in this browser only — create an
+                  account to sync across devices.
                 </p>
               </div>
             )}
@@ -538,13 +551,15 @@ function LoginForm({
 export default function LoginPageClient({
   configured,
   dbConfigured,
+  dbSetupAllowed,
 }: {
   configured: { google: boolean; github: boolean; linkedin: boolean };
   dbConfigured: boolean;
+  dbSetupAllowed: boolean;
 }) {
   return (
     <Suspense>
-      <LoginForm configured={configured} dbConfigured={dbConfigured} />
+      <LoginForm configured={configured} dbConfigured={dbConfigured} dbSetupAllowed={dbSetupAllowed} />
     </Suspense>
   );
 }
