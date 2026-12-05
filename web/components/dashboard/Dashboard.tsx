@@ -2,9 +2,11 @@
 
 import {
   createContext,
+  useCallback,
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from "react";
 import Link from "next/link";
@@ -21,7 +23,11 @@ import {
   ArrowLeft,
   History,
   Workflow,
+  Cloud,
+  CloudOff,
+  Loader2,
 } from "lucide-react";
+import { analyzeJobFit } from "@core/jobs/fit";
 import { parseResume } from "@core/resume/parser";
 import type { ParsedResume } from "@core/resume/parser";
 import { scoreResume } from "@core/ats/scorer";
@@ -62,7 +68,10 @@ interface DashboardCtxValue {
   setJobStatus: (jobId: string, status: TrackerStatus) => void;
   setJobNote: (jobId: string, note: string) => void;
   resetWorkspace: () => void;
+  syncState: SyncState;
 }
+
+export type SyncState = "local" | "loading" | "saving" | "synced" | "error";
 
 const DashboardCtx = createContext<DashboardCtxValue | null>(null);
 
@@ -83,21 +92,51 @@ const TABS: Array<{ id: Tab; label: string; icon: typeof LayoutDashboard }> = [
   { id: "history", label: "History", icon: History },
 ];
 
-export default function Dashboard({ email, name, image }: { email: string; name: string; image: string | null }) {
-  const [tab, setTab] = useState<Tab>("overview");
+type DashboardProps = { email: string; name: string; image: string | null };
+
+/**
+ * The dashboard state lives in localStorage, which doesn't exist during server
+ * rendering. Rendering it on the server produced different HTML than the
+ * client (onboarding vs. dashboard) and a hydration error, so we mount it only
+ * in the browser.
+ */
+export default function Dashboard(props: DashboardProps) {
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
+  if (!mounted) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-bg text-slate2">
+        <Loader2 className="h-5 w-5 animate-spin text-pulse" />
+      </div>
+    );
+  }
+  return <DashboardInner {...props} />;
+}
+
+function stripFit(list: LoadedJob[]): LoadedJob[] {
+  return list.map(({ fit: _fit, ...j }) => j);
+}
+
+function DashboardInner({ email, name, image }: DashboardProps) {
+  const [tab, setTab] = useState<Tab>(() => {
+    const fromHash = typeof window !== "undefined" ? window.location.hash.slice(1) : "";
+    return (TABS.some((t) => t.id === fromHash) ? fromHash : "overview") as Tab;
+  });
   const [profile, setProfile] = useState<UserProfile>(() => store.getProfile(email));
   const [resumes, setResumes] = useState<StoredResume[]>(() => store.getResumes(email));
   const [activeResumeId, setActiveResumeId] = useState<string | null>(() =>
     store.getActiveResumeId(email),
   );
-  const [jobs, setJobs] = useState<LoadedJob[]>(() => store.getJobs<LoadedJob>(email));
+  // Jobs are stored without fit scores; scores are derived from the active resume
+  // below so they stay correct when the resume changes.
+  const [rawJobs, setJobs] = useState<LoadedJob[]>(() => stripFit(store.getJobs<LoadedJob>(email)));
   const [tracker, setTracker] = useState<TrackerEntry[]>(() => store.getTracker(email));
   const [selectedJobId, setSelectedJobId] = useState<string | null>(null);
 
   useEffect(() => store.setProfile(email, profile), [email, profile]);
   useEffect(() => store.setResumes(email, resumes), [email, resumes]);
   useEffect(() => store.setActiveResumeId(email, activeResumeId), [email, activeResumeId]);
-  useEffect(() => store.setJobs(email, jobs), [email, jobs]);
+  useEffect(() => store.setJobs(email, rawJobs), [email, rawJobs]);
   useEffect(() => store.setTracker(email, tracker), [email, tracker]);
 
   useEffect(() => {
@@ -136,6 +175,108 @@ export default function Dashboard({ email, name, image }: { email: string; name:
     [activeResume],
   );
   const baseReport = useMemo(() => (parsed ? scoreResume(parsed) : null), [parsed]);
+
+  const jobs = useMemo<LoadedJob[]>(
+    () =>
+      parsed
+        ? rawJobs.map((j) => ({
+            ...j,
+            fit: analyzeJobFit(parsed, { title: j.title, company: j.company, description: j.description }),
+          }))
+        : rawJobs,
+    [rawJobs, parsed],
+  );
+
+  useEffect(() => {
+    if (typeof window !== "undefined") window.history.replaceState(null, "", `#${tab}`);
+  }, [tab]);
+
+  // ── Cross-device sync (when a database is configured) ───────────────────
+  const [syncState, setSyncState] = useState<SyncState>("loading");
+  const [loaded, setLoaded] = useState(false);
+  const serverReady = useRef(false);
+  const applyingRemote = useRef(false);
+
+  const snapshot = useMemo<store.WorkspaceSnapshot>(
+    () => ({ profile, resumes, activeResumeId, jobs: rawJobs, tracker, goal: store.getDailyGoal(email) }),
+    [profile, resumes, activeResumeId, rawJobs, tracker, email],
+  );
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await fetch("/api/workspace", { cache: "no-store" });
+        const body = (await res.json()) as { configured: boolean; data: store.WorkspaceSnapshot | null; updatedAt: number | null };
+        if (cancelled) return;
+        if (!body.configured) {
+          setSyncState("local");
+          setLoaded(true);
+          return;
+        }
+        const localAt = store.getLocalUpdatedAt(email);
+        if (body.data && (body.updatedAt ?? 0) > localAt) {
+          applyingRemote.current = true;
+          const d = body.data;
+          if (d.profile) setProfile({ ...store.DEFAULT_PROFILE, ...d.profile });
+          if (Array.isArray(d.resumes)) setResumes(d.resumes);
+          if (d.activeResumeId !== undefined) setActiveResumeId(d.activeResumeId);
+          if (Array.isArray(d.jobs)) setJobs(stripFit(d.jobs as LoadedJob[]));
+          if (Array.isArray(d.tracker)) setTracker(d.tracker);
+          if (typeof d.goal === "number") store.setDailyGoal(email, d.goal);
+          store.setLocalUpdatedAt(email, body.updatedAt ?? Date.now());
+        }
+        serverReady.current = true;
+        setSyncState("synced");
+        setLoaded(true);
+      } catch {
+        if (!cancelled) {
+          setSyncState("local");
+          setLoaded(true);
+        }
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [email]);
+
+  const pushTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const push = useCallback(
+    (snap: store.WorkspaceSnapshot) => {
+      if (pushTimer.current) clearTimeout(pushTimer.current);
+      pushTimer.current = setTimeout(async () => {
+        setSyncState("saving");
+        try {
+          const res = await fetch("/api/workspace", {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(snap),
+          });
+          const body = (await res.json()) as { configured: boolean; updatedAt?: number };
+          if (res.ok && body.configured) {
+            store.setLocalUpdatedAt(email, body.updatedAt ?? Date.now());
+            setSyncState("synced");
+          } else setSyncState(body.configured === false ? "local" : "error");
+        } catch {
+          setSyncState("error");
+        }
+      }, 1200);
+    },
+    [email],
+  );
+
+  useEffect(() => {
+    // Nothing is "changed" until we know what the server has.
+    if (!loaded) return;
+    if (applyingRemote.current) {
+      // Skip echoing back the state we just pulled from the server.
+      applyingRemote.current = false;
+      return;
+    }
+    store.setLocalUpdatedAt(email, Date.now());
+    if (serverReady.current) push(snapshot);
+  }, [snapshot, email, push, loaded]);
 
   function updateProfile(patch: Partial<UserProfile>, completeOnboarding = false) {
     setProfile((prev) => ({
@@ -224,6 +365,7 @@ export default function Dashboard({ email, name, image }: { email: string; name:
     setJobStatus: (jobId, status) => upsertTracker(jobId, { status }),
     setJobNote: (jobId, note) => upsertTracker(jobId, { note }),
     resetWorkspace,
+    syncState,
   };
 
   const displayName = profile.name || name || "there";
@@ -290,6 +432,7 @@ export default function Dashboard({ email, name, image }: { email: string; name:
               </h2>
             </div>
             <div className="flex items-center gap-3">
+              <SyncBadge state={syncState} />
               <span className="hidden text-sm text-slate2 md:block">Hey, {displayName}</span>
               <button
                 onClick={() => signOut({ callbackUrl: "/" })}
@@ -323,5 +466,27 @@ export default function Dashboard({ email, name, image }: { email: string; name:
       </div>
       )}
     </DashboardCtx.Provider>
+  );
+}
+
+function SyncBadge({ state }: { state: SyncState }) {
+  const map: Record<SyncState, { icon: typeof Cloud; label: string; title: string; cls: string }> = {
+    loading: { icon: Loader2, label: "Loading", title: "Loading your workspace…", cls: "text-faint" },
+    saving: { icon: Loader2, label: "Saving", title: "Saving to your account…", cls: "text-faint" },
+    synced: { icon: Cloud, label: "Synced", title: "Saved to your account — available on every device.", cls: "text-[#16a34a]" },
+    local: {
+      icon: CloudOff,
+      label: "This device",
+      title: "Saved in this browser only. Sign in with an account and configure DATABASE_URL to sync across devices.",
+      cls: "text-faint",
+    },
+    error: { icon: CloudOff, label: "Not synced", title: "Couldn't reach the server — changes are kept in this browser.", cls: "text-amber-600" },
+  };
+  const m = map[state];
+  return (
+    <span title={m.title} className={`hidden items-center gap-1.5 text-xs sm:flex ${m.cls}`}>
+      <m.icon className={`h-3.5 w-3.5 ${state === "saving" || state === "loading" ? "animate-spin" : ""}`} />
+      {m.label}
+    </span>
   );
 }

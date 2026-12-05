@@ -16,22 +16,28 @@ function normalizeEmail(input: unknown): string {
 export const { handlers, auth, signIn, signOut } = NextAuth({
   ...authConfig,
   providers: [
-    Google,
-    GitHub,
-    Linkedin({
+    // Only register OAuth providers that have credentials, so a half-configured
+    // provider can't send users into a broken sign-in flow.
+    ...(process.env.AUTH_GOOGLE_ID && process.env.AUTH_GOOGLE_SECRET ? [Google] : []),
+    ...(process.env.AUTH_GITHUB_ID && process.env.AUTH_GITHUB_SECRET ? [GitHub] : []),
+    ...(process.env.AUTH_LINKEDIN_ID && process.env.AUTH_LINKEDIN_SECRET
+      ? [
+          Linkedin({
       profile(profile) {
         const email = String(profile.email ?? "").toLowerCase();
         return {
           id: String(profile.sub),
           name:
             profile.name ??
-            [profile.given_name, profile.family_name].filter(Boolean).join(" ") ??
-            email.split("@")[0],
+            ([profile.given_name, profile.family_name].filter(Boolean).join(" ") ||
+            email.split("@")[0]),
           email,
           image: profile.picture || null,
         };
       },
     }),
+        ]
+      : []),
     Credentials({
       id: "credentials",
       name: "Username & password",

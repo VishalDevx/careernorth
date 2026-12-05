@@ -1,106 +1,76 @@
 # CareerNorth
 
-Your north star for the job hunt — ATS resume scoring, job-fit analysis, and tailored applications. **Two frontends, one engine:**
+Your north star for the job hunt: ATS resume scoring, job-fit analysis, job search across real job boards, and tailored application kits. **Two frontends, one engine:**
 
-- **Web app** — drag-and-drop UI with ATS score, job matching, and a guided apply queue
-- **CLI** — the same engine from the terminal
+- **Web app**: drag-and-drop UI with ATS score, job search, fit ranking, a guided apply pipeline and an application tracker
+- **CLI**: the same engine from the terminal
 
-## Web app
+```
+src/            shared engine (parser, ATS scorer, fit, tailoring, job-board search) + CLI
+test/           engine tests (vitest)
+web/            Next.js 15 app (Auth.js, Prisma/Postgres optional)
+```
+
+## Web app: quick start
 
 ```bash
+npm install            # root: shared engine deps
 cd web
 npm install
-npx playwright install chromium   # for job search
-npm run dev                       # http://localhost:3000
+cp .env.example .env              # optional, everything works without it in dev
+npm run dev                        # http://localhost:3000
 ```
 
-Drag your resume (PDF/TXT/MD) into the landing page or the app, get your ATS score in seconds, paste a job description or search across platforms, tailor per role, then build an apply queue for your top N best-fit jobs.
+That's it. With no configuration you can sign in with the **demo account**, and your data stays in your browser.
 
-### Applying to jobs
+Turn on more as you need it (all in `web/.env`):
 
-Every scored job shows the next best step:
+| Feature | Set | Notes |
+|---|---|---|
+| Production auth | `AUTH_SECRET` | **Required in production.** `openssl rand -base64 32`. Dev uses a built-in insecure secret. |
+| Accounts + sync across devices | `DATABASE_URL` | Any Postgres (Neon, Supabase, RDS). Then `npm run prisma:push`. Enables username/password sign-up, workspace sync and server-side history. |
+| Social sign-in | `AUTH_GOOGLE_*`, `AUTH_GITHUB_*`, `AUTH_LINKEDIN_*` | Buttons only appear for providers you configure. |
+| AI rewrite | one of `OPENROUTER_API_KEY`, `GROQ_API_KEY`, `OPENAI_API_KEY`, `ANTHROPIC_API_KEY` | Adds an **AI rewrite** button to the apply kit. It rephrases and reorders; it is instructed never to invent experience. |
 
-- **Strong fit (≥65)** → **Apply now** — opens a complete apply kit (tailored resume, recruiter pitch, cover letter) with copy buttons and a downloadable `.md` kit. CareerNorth never submits forms for you; you review and paste.
-- **Weak fit (<65)** → **Redesign resume first** — tailor your resume to the posting, then generate the apply kit from the redesigned version.
+### What you can do
 
-Every generated kit is saved to the **History** tab so you can revisit it anytime.
+1. **Upload your resume** (PDF, TXT or MD). PDFs are parsed with their line layout intact, so headings, bullets and dates are detected.
+2. **Get an ATS score** with a breakdown and a prioritized fix list.
+3. **Find jobs** by searching Remotive, RemoteOK, Himalayas, Jobicy, Arbeitnow and LinkedIn (beta) in one go. Each board returns full descriptions. For boards without a public API (Naukri, Indeed, Glassdoor, Wellfound, Instahyre, Cutshort, YC, Google Jobs) you get a one-click search link; paste any description you like.
+4. **Rank by fit**. Every job is scored against your active resume and re-scored when you switch resumes.
+5. **Apply kit**: a tailored resume, recruiter pitch and cover letter, all editable, copyable, downloadable, and optionally rewritten by AI. CareerNorth never submits applications for you.
+6. **Track** applications (saved → applied → interview → offer), prep for interviews, and hit a daily application goal in the Pipeline tab.
 
-### Database (application history)
-
-History is stored per-account. Out of the box it uses browser `localStorage`; add a Postgres/Supabase connection to sync across devices:
+### Deploying (EC2 / any Linux box with PM2)
 
 ```bash
-cd web
-# 1. Add your connection string to web/.env.local
-#    DATABASE_URL="postgresql://USER:PASSWORD@HOST:5432/careernorth?schema=public"
-npm run prisma:push   # creates the tables (schema in web/prisma/schema.prisma)
-npm run dev
+curl -O https://raw.githubusercontent.com/VishalDevx/careernorth/main/web/deploy.sh
+bash deploy.sh
 ```
 
-The schema has `User`, `Resume`, `Job`, `Application` (apply kits), and `Activity` (event timeline) tables.
+`deploy.sh` clones/pulls, creates `.env` (generating `AUTH_SECRET` if missing), installs, runs `prisma db push` **only if** `DATABASE_URL` is set, builds, and (re)starts PM2. Put it behind nginx/Caddy with HTTPS and set `AUTH_URL=https://your-domain`.
 
 ## CLI
 
 ```bash
 npm install
-npx playwright install chromium   # for `jobs search`
 npm run dev -- --help
 ```
 
-## Install
-
-## Quick start
-
 ```bash
-# 1. Turn your resume into text (PDF → text)
+# PDF → text (the web app does this for you)
 pdftotext resume.pdf resume.txt
 
-# 2. Score your resume standalone (structure, verbs, metrics, formatting)
-careernorth resume analyze resume.txt
-
-# 3. Score it against a real job description
-careernorth ats resume.txt jd.txt
-
-# 4. Tailored resume + recruiter pitch + cover letter for one role
+careernorth resume analyze resume.txt              # ATS score on its own
+careernorth ats resume.txt jd.txt                  # ATS score against a job + fit verdict
+careernorth match resume.txt jd.txt                # fit score, gaps, verdict
 careernorth tailor resume.txt jd.txt --title "Senior Backend Engineer" --company "Nimbus Cloud"
-
-# 5. Browse roles on a platform (needs Playwright)
-careernorth jobs search "senior backend engineer remote" --platform linkedin
+careernorth jobs search "backend engineer" --location Remote
+careernorth jobs search "react developer" --platform himalayas,remotive
+careernorth jobs search "react developer" --platform naukri --location Pune   # prints a search link
 ```
 
-## Commands
-
-| Command | What it does |
-|---------|--------------|
-| `resume analyze <resume.txt>` | ATS score of the resume on its own (0-100) |
-| `ats <resume.txt> <jd.txt>` | ATS score **against** a specific job + fit verdict |
-| `match <resume.txt> <jd.txt>` | Job fit: score, grade, matched/missing skills, apply verdict |
-| `tailor <resume.txt> <jd.txt>` | Role-tailored summary, skill order, bullet guidance, recruiter pitch, and a full cover letter |
-| `jobs search <query> [--platform ...]` | Browse platforms for matching roles and save results to `~/.careernorth/` |
-| `init` | Print the setup walkthrough |
-
-Drafts and search results are saved to `~/.careernorth/`.
-
-## Platforms
-
-Job search covers **12 platforms** (web + CLI):
-
-| Platform | Focus |
-|----------|-------|
-| LinkedIn Jobs | Largest software-engineering job pool, recruiter outreach |
-| Naukri | India's biggest job board |
-| Indeed | Massive aggregation across companies |
-| Glassdoor | Jobs plus salary and interview insight |
-| Cutshort | Startup hiring with skill-based matching |
-| Wellfound | Startups, remote, direct founder hiring |
-| Instahyre | Indian software engineers, mid-to-senior roles |
-| Y Combinator Jobs | High-quality YC startup opportunities |
-| Remote OK | Remote engineering roles worldwide |
-| FlexJobs | Curated remote & flexible jobs |
-| Hired | Tech talent marketplace |
-| Google | Aggregated search across all job boards + career pages |
-
-Sites that render client-side or require login may return fewer results — paste the job description instead for the guaranteed path.
+Drafts and search results (with full job descriptions) are saved to `~/.careernorth/`.
 
 ## How the ATS score works (out of 100)
 
@@ -115,23 +85,28 @@ Sites that render client-side or require login may return fewer results — past
 | Length | 10 | 250-1000 words sweet spot |
 | Formatting | 10 | Plain single-column text (no tables/images) |
 
+Skill matching understands aliases (`Postgres` = `PostgreSQL`, `k8s` = `Kubernetes`, `NodeJS` = `Node.js`, …) and ignores everyday words that happen to be tech names ("the **rest** of", "**go** above and beyond", "**solid** experience").
+
 ## Job fit verdicts
 
-- **Apply — strong fit** (≥65): resume covers most of the job's skills and experience level
-- **Borderline — consider** (45-64): partial overlap; only apply if you can quickly close the gaps
-- **Skip — weak fit** (≤44): too many missing skills; better to spend effort elsewhere
+- **Apply, strong fit** (≥65): resume covers most of the job's skills and experience level
+- **Borderline** (45-64): partial overlap; tailor first, or apply only if you can close the gaps quickly
+- **Skip, weak fit** (≤44): too many missing skills; spend the effort elsewhere
 
-## Notes
+Experience is computed from your date ranges ("Jan 2020 – Present", "03/2018 - 06/2021"), with overlapping roles merged.
 
-- Resumes and job descriptions are plain text. Convert PDFs with `pdftotext` before running.
-- `jobs search` results vary by platform — several require login. It's a research aid, not a scraper guarantee. Save a JD into a text file, then run `careernorth ats`/`tailor` for the deep analysis.
-- Auto-apply is intentionally **not** included yet — see the roadmap.
+## Development
+
+```bash
+npm test               # engine tests
+npm run typecheck      # engine types
+cd web && npm run typecheck && npm run build
+```
 
 ## Roadmap
 
-- [ ] LLM polish pass (OpenAI-compatible) for summary / cover-letter rewrites
-- [ ] Batch analysis: feed N job descriptions, get a ranked shortlist
-- [ ] `jobs apply` per-platform automation (opt-in, with approvals and rate limits)
-- [ ] PDF resume parsing built in
+- [ ] .docx resume upload
+- [ ] Batch analysis: paste N job descriptions, get a ranked shortlist
 - [ ] Weekly resume score tracking (did your score improve?)
 - [ ] Activity timeline in the History tab (interviews, offers, rejection reasons)
+- [ ] Email reminders for follow-ups on applied jobs

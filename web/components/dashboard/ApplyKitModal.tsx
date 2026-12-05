@@ -1,7 +1,7 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import { X, Check, Download, Sparkles, FileText, Mail, MessageSquare, AlertTriangle } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { X, Check, Download, Sparkles, FileText, Mail, MessageSquare, AlertTriangle, Wand2, Loader2, RotateCcw } from "lucide-react";
 import type { ParsedResume } from "@core/resume/parser";
 import type { LoadedJob } from "./types";
 import { buildApplyKit, downloadKitMarkdown } from "@/lib/kit";
@@ -23,9 +23,69 @@ export default function ApplyKitModal({
   onSave?: () => void;
   onOpenTailor?: () => void;
 }) {
-  const kit = useMemo(() => buildApplyKit(parsed, job), [parsed, job]);
+  const baseKit = useMemo(() => buildApplyKit(parsed, job), [parsed, job]);
+  const [resumeText, setResumeText] = useState(baseKit.resumeText);
+  const [coverLetter, setCoverLetter] = useState(baseKit.coverLetter);
+  const [pitch, setPitch] = useState(baseKit.pitch);
   const [saved, setSaved] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [aiEnabled, setAiEnabled] = useState(false);
+  const [aiBusy, setAiBusy] = useState(false);
+  const [aiError, setAiError] = useState<string | null>(null);
+  const [aiChanges, setAiChanges] = useState<string[]>([]);
+  const kit = { ...baseKit, resumeText, coverLetter, pitch };
+
+  useEffect(() => {
+    fetch("/api/ai/tailor")
+      .then((r) => r.json())
+      .then((d: { enabled?: boolean }) => setAiEnabled(Boolean(d.enabled)))
+      .catch(() => setAiEnabled(false));
+  }, []);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+
+  async function aiRewrite() {
+    setAiBusy(true);
+    setAiError(null);
+    try {
+      const res = await fetch("/api/ai/tailor", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          resume: parsed.text,
+          job: { title: job.title, company: job.company, description: job.description },
+          missingSkills: job.fit?.missingSkills ?? [],
+        }),
+      });
+      const data = (await res.json().catch(() => ({}))) as {
+        resume?: string;
+        coverLetter?: string;
+        pitch?: string;
+        changes?: string[];
+        error?: string;
+      };
+      if (!res.ok || !data.resume) throw new Error(data.error ?? "AI rewrite failed.");
+      setResumeText(data.resume);
+      if (data.coverLetter) setCoverLetter(data.coverLetter);
+      if (data.pitch) setPitch(data.pitch);
+      setAiChanges(data.changes ?? []);
+    } catch (err) {
+      setAiError(err instanceof Error ? err.message : "AI rewrite failed.");
+    } finally {
+      setAiBusy(false);
+    }
+  }
+
+  function resetToBase() {
+    setResumeText(baseKit.resumeText);
+    setCoverLetter(baseKit.coverLetter);
+    setPitch(baseKit.pitch);
+    setAiChanges([]);
+  }
 
   const weakFit = Boolean(job.fit && job.fit.score < 65);
 
@@ -37,9 +97,9 @@ export default function ApplyKitModal({
       company: job.company,
       url: job.url,
       fitScore: job.fit?.score ?? null,
-      tailoredResume: kit.resumeText,
-      coverLetter: kit.coverLetter,
-      pitch: kit.pitch,
+      tailoredResume: resumeText,
+      coverLetter,
+      pitch,
     });
     setSaved(true);
     setSaving(false);
@@ -104,18 +164,57 @@ export default function ApplyKitModal({
 
         {/* kit body */}
         <div className="flex-1 space-y-5 overflow-y-auto px-6 py-5">
+          <div className="flex flex-wrap items-center gap-2 rounded-xl border border-pulse/20 bg-pulse/5 px-4 py-3 text-sm">
+            <Wand2 className="h-4 w-4 shrink-0 text-pulse" />
+            <p className="min-w-0 flex-1 text-slate2">
+              {aiEnabled
+                ? "Rewrite the resume, letter and pitch for this exact job with AI — it rephrases, never invents."
+                : "Edit any section below before copying. Add an LLM API key on the server to unlock AI rewriting."}
+            </p>
+            {aiEnabled && (
+              <button onClick={aiRewrite} disabled={aiBusy} className="btn-primary gap-1.5 text-xs disabled:opacity-60">
+                {aiBusy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Wand2 className="h-3.5 w-3.5" />}
+                {aiBusy ? "Rewriting…" : aiChanges.length ? "Rewrite again" : "AI rewrite"}
+              </button>
+            )}
+            {aiChanges.length > 0 && (
+              <button onClick={resetToBase} className="btn-ghost gap-1.5 text-xs" title="Back to the original draft">
+                <RotateCcw className="h-3.5 w-3.5" /> Reset
+              </button>
+            )}
+          </div>
+          {aiError && <p className="text-xs text-cyber">{aiError}</p>}
+          {aiChanges.length > 0 && (
+            <ul className="space-y-1 rounded-xl bg-bg2 px-4 py-3 text-xs text-slate2">
+              {aiChanges.map((c) => (
+                <li key={c} className="flex gap-2">
+                  <Check className="mt-0.5 h-3 w-3 shrink-0 text-[#16a34a]" /> {c}
+                </li>
+              ))}
+            </ul>
+          )}
           <KitSection
             icon={<FileText className="h-4 w-4 text-pulse" />}
             label="Tailored resume"
-            text={kit.resumeText}
+            text={resumeText}
+            onChange={setResumeText}
             mono
+            rows={14}
           />
           <KitSection
             icon={<MessageSquare className="h-4 w-4 text-north" />}
             label="Recruiter pitch"
-            text={kit.pitch}
+            text={pitch}
+            onChange={setPitch}
+            rows={4}
           />
-          <KitSection icon={<Mail className="h-4 w-4 text-pulse" />} label="Cover letter" text={kit.coverLetter} />
+          <KitSection
+            icon={<Mail className="h-4 w-4 text-pulse" />}
+            label="Cover letter"
+            text={coverLetter}
+            onChange={setCoverLetter}
+            rows={10}
+          />
         </div>
 
         {/* footer */}
@@ -144,12 +243,16 @@ function KitSection({
   icon,
   label,
   text,
+  onChange,
   mono = false,
+  rows = 8,
 }: {
   icon: React.ReactNode;
   label: string;
   text: string;
+  onChange: (v: string) => void;
   mono?: boolean;
+  rows?: number;
 }) {
   return (
     <div className="rounded-xl border border-line bg-card p-4">
@@ -159,13 +262,16 @@ function KitSection({
         </p>
         <CopyButton text={text} label="Copy" />
       </div>
-      <div
-        className={`mt-3 max-h-48 overflow-y-auto whitespace-pre-wrap rounded-lg bg-bg2 p-3 text-sm leading-relaxed text-slate2 ${
+      <textarea
+        value={text}
+        onChange={(e) => onChange(e.target.value)}
+        rows={rows}
+        spellCheck
+        aria-label={label}
+        className={`mt-3 w-full resize-y rounded-lg border border-transparent bg-bg2 p-3 text-sm leading-relaxed text-slate2 outline-none focus:border-pulse/40 ${
           mono ? "font-mono text-xs" : ""
         }`}
-      >
-        {text}
-      </div>
+      />
     </div>
   );
 }
