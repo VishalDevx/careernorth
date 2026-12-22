@@ -28,6 +28,7 @@ import type { LoadedJob } from "./types";
 import { buildApplyKit, downloadKitMarkdown } from "@/lib/kit";
 import { saveApplyKit } from "@/lib/history";
 import { buildAnswers, type Answer } from "@/lib/answers";
+import { kitAutofillPayload } from "@/lib/autofill";
 import { safeHost } from "@/lib/jd";
 import { CopyButton } from "./shared";
 import { useDashboard } from "./Dashboard";
@@ -175,6 +176,8 @@ export default function ApplyKitModal({
 
   function openApplication() {
     if (!applyUrl) return;
+    // Hand this job's cover letter and answers to the CareerNorth Autofill bookmark.
+    navigator.clipboard?.writeText(kitAutofillPayload(coverLetter, answers)).catch(() => {});
     window.open(applyUrl, "_blank", "noopener,noreferrer");
     setOpened(true);
     // Keep a copy of exactly what was sent.

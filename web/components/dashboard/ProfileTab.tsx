@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import { signOut } from "next-auth/react";
 import { Check, LogOut, RotateCcw } from "lucide-react";
 import { useDashboard } from "./Dashboard";
+import AutofillCard from "./AutofillCard";
 import { Heading, Card } from "./shared";
 import type { ApplyDetails, UserProfile } from "@/lib/user-store";
 
@@ -267,6 +268,8 @@ export default function ProfileTab() {
           {saved ? "Saved" : "Save application details"}
         </button>
       </Card>
+
+      <AutofillCard />
     </div>
   );
 }
