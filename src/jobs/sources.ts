@@ -16,6 +16,10 @@ export interface SearchJob {
   postedAt?: string;
   salary?: string;
   remote?: boolean;
+  /** Direct link to the application form, when the board exposes one. */
+  applyUrl?: string;
+  /** "direct": the employer's own form (no job-board account needed). */
+  applyType?: "direct" | "board";
 }
 
 export interface SourceResult {
@@ -25,7 +29,7 @@ export interface SourceResult {
   error?: string;
 }
 
-export const API_SOURCES = ["remotive", "remoteok", "arbeitnow", "himalayas", "jobicy", "linkedin"] as const;
+export const API_SOURCES = ["companies", "remotive", "remoteok", "arbeitnow", "himalayas", "jobicy", "linkedin"] as const;
 export type ApiSource = (typeof API_SOURCES)[number];
 
 /** Boards without a public API: we hand the user a ready-made search link. */
@@ -66,6 +70,8 @@ function slugify(s: string): string {
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "");
 }
+
+import { COMPANY_BOARDS, greenhouseDescription, listBoard, type BoardPosting, type CompanyBoard } from "./company-boards.js";
 
 const UA =
   "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36";
@@ -116,6 +122,34 @@ export function decodeEntities(s: string): string {
     }
     return ENTITIES[e.toLowerCase()] ?? m;
   });
+}
+
+// Windows-1252 characters for bytes 0x80-0x9F (where it differs from Latin-1).
+const CP1252: Record<string, number> = {
+  "€": 0x80, "‚": 0x82, "ƒ": 0x83, "„": 0x84, "…": 0x85, "†": 0x86, "‡": 0x87, "ˆ": 0x88, "‰": 0x89,
+  "Š": 0x8a, "‹": 0x8b, "Œ": 0x8c, "Ž": 0x8e, "‘": 0x91, "’": 0x92, "“": 0x93, "”": 0x94, "•": 0x95,
+  "–": 0x96, "—": 0x97, "˜": 0x98, "™": 0x99, "š": 0x9a, "›": 0x9b, "œ": 0x9c, "ž": 0x9e, "Ÿ": 0x9f,
+};
+
+/**
+ * Repair UTF-8 text that was decoded as Windows-1252 somewhere upstream
+ * ("doctorâ€™s" → "doctor’s"). Some feeds (RemoteOK) ship it this way.
+ * Returns the input unchanged unless the repair produces valid UTF-8.
+ */
+export function fixMojibake(s: string): string {
+  if (!/[ÂÃâ][\u0080-¿€‚ƒ„…†‡ˆ‰Š‹ŒŽ‘’“”•–—˜™š›œžŸ]/.test(s)) return s;
+  const bytes: number[] = [];
+  for (const ch of s) {
+    const code = ch.codePointAt(0)!;
+    if (code < 0x100) bytes.push(code);
+    else if (CP1252[ch] !== undefined) bytes.push(CP1252[ch]);
+    else return s; // a real non-Latin character: the text isn't double-encoded
+  }
+  try {
+    return new TextDecoder("utf-8", { fatal: true }).decode(new Uint8Array(bytes));
+  } catch {
+    return s;
+  }
 }
 
 /** Turn job-board HTML into readable plain text that keeps list structure. */
@@ -181,11 +215,12 @@ async function remoteok(q: string): Promise<SearchJob[]> {
       const max = Number(j.salary_max) || 0;
       return {
         id: `remoteok-${j.id}`,
-        title: String(j.position),
-        company: j.company ? String(j.company) : undefined,
-        location: j.location ? String(j.location) : "Remote",
+        title: fixMojibake(String(j.position)),
+        company: j.company ? fixMojibake(String(j.company)) : undefined,
+        location: j.location ? fixMojibake(String(j.location)) : "Remote",
         url: String(j.url ?? j.apply_url ?? "https://remoteok.com"),
-        description: htmlToText(String(j.description ?? "")) || `Tags: ${(j.tags as string[] | undefined)?.join(", ") ?? ""}`,
+        description:
+          fixMojibake(htmlToText(String(j.description ?? ""))) || `Tags: ${(j.tags as string[] | undefined)?.join(", ") ?? ""}`,
         source: "remoteok",
         postedAt: j.date ? String(j.date) : undefined,
         salary: min && max ? `$${Math.round(min / 1000)}k – $${Math.round(max / 1000)}k` : undefined,
@@ -346,7 +381,63 @@ async function linkedin(q: string, location: string): Promise<SearchJob[]> {
   return jobs;
 }
 
+// Board listings change slowly; cache each one for 30 minutes across queries.
+const boardCache = new Map<string, { at: number; postings: BoardPosting[] }>();
+const BOARD_CACHE_MS = 30 * 60 * 1000;
+
+async function cachedBoard(board: CompanyBoard): Promise<BoardPosting[]> {
+  const key = `${board.ats}:${board.token}`;
+  const hit = boardCache.get(key);
+  if (hit && Date.now() - hit.at < BOARD_CACHE_MS) return hit.postings;
+  const postings = await listBoard(board, getJson, htmlToText);
+  boardCache.set(key, { at: Date.now(), postings });
+  return postings;
+}
+
+/** Search company career pages (Greenhouse / Lever / Ashby). */
+async function companyBoards(q: string, location: string): Promise<SearchJob[]> {
+  const settled = await Promise.allSettled(COMPANY_BOARDS.map(cachedBoard));
+  const matches: Array<{ p: BoardPosting; rel: number }> = [];
+  for (const r of settled) {
+    if (r.status !== "fulfilled") continue;
+    for (const p of r.value) {
+      const rel = relevance({ title: p.title, description: p.description ?? "" }, q);
+      if (rel > 0 && matchesLocation(p, location)) matches.push({ p, rel });
+    }
+  }
+  if (matches.length === 0 && settled.every((r) => r.status === "rejected")) {
+    throw new Error("company boards unreachable");
+  }
+  matches.sort((a, b) => b.rel - a.rel);
+  const top = matches.slice(0, 40).map((m) => m.p);
+
+  // Greenhouse listings have no description: load the best matches' details.
+  const needDetail = top.filter((p) => !p.description && p.detailUrl).slice(0, 20);
+  await Promise.allSettled(
+    needDetail.map(async (p) => {
+      p.description = await greenhouseDescription(p.detailUrl!, getJson, htmlToText, decodeEntities);
+    }),
+  );
+
+  return top
+    .filter((p) => p.description)
+    .map((p) => ({
+      id: p.id,
+      title: p.title,
+      company: p.company,
+      location: p.location,
+      url: p.url,
+      applyUrl: p.applyUrl,
+      applyType: "direct" as const,
+      description: p.description!,
+      source: "company",
+      postedAt: p.postedAt,
+      remote: p.remote,
+    }));
+}
+
 const FETCHERS: Record<ApiSource, (q: string, location: string) => Promise<SearchJob[]>> = {
+  companies: companyBoards,
   remotive,
   remoteok,
   arbeitnow,
@@ -448,11 +539,31 @@ export async function searchJobs(
   };
 }
 
-function matchesLocation(job: SearchJob, location: string): boolean {
-  const loc = location.toLowerCase();
-  if (/^(remote|anywhere|worldwide)$/.test(loc)) return Boolean(job.remote);
+/** Country names also match their major cities/states as written on job boards. */
+const PLACE_ALIASES: Record<string, string[]> = {
+  india: [
+    "india", "bengaluru", "bangalore", "mumbai", "pune", "hyderabad", "chennai", "delhi", "new delhi", "gurgaon",
+    "gurugram", "noida", "kolkata", "ahmedabad", "karnataka", "maharashtra", "telangana", "tamil nadu", "kochi", "jaipur", "apac",
+  ],
+  usa: ["usa", "united states", "us-", "u.s.", "new york", "nyc", "san francisco", "sf", "seattle", "austin", "boston", "chicago", "remote - us", "north america"],
+  uk: ["uk", "united kingdom", "london", "manchester", "edinburgh", "emea", "europe"],
+  germany: ["germany", "berlin", "munich", "hamburg", "frankfurt", "emea", "europe"],
+  canada: ["canada", "toronto", "vancouver", "montreal", "north america"],
+};
+PLACE_ALIASES["us"] = PLACE_ALIASES.usa;
+PLACE_ALIASES["united states"] = PLACE_ALIASES.usa;
+PLACE_ALIASES["bangalore"] = ["bengaluru", "bangalore"];
+PLACE_ALIASES["bengaluru"] = PLACE_ALIASES.bangalore;
+PLACE_ALIASES["gurgaon"] = ["gurgaon", "gurugram"];
+
+export function matchesLocation(job: { location?: string; remote?: boolean }, location: string): boolean {
+  const loc = location.toLowerCase().trim();
+  if (!loc) return true;
+  if (/^(remote|anywhere|worldwide)$/.test(loc)) return Boolean(job.remote) || /remote/i.test(job.location ?? "");
   const hay = `${job.location ?? ""}`.toLowerCase();
-  return hay.includes(loc) || /worldwide|anywhere/.test(hay) || hay === "remote";
+  if (/worldwide|anywhere/.test(hay) || hay === "remote") return true;
+  const names = PLACE_ALIASES[loc] ?? [loc];
+  return names.some((n) => hay.includes(n));
 }
 
 function errMessage(e: unknown): string {

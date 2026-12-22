@@ -5,6 +5,15 @@ Your north star for the job hunt: ATS resume scoring, job-fit analysis, job sear
 - **Web app**: drag-and-drop UI with ATS score, job search, fit ranking, a guided apply pipeline and an application tracker
 - **CLI**: the same engine from the terminal
 
+### Apply without leaving the app
+
+1. **Find**: one search covers job boards (Remotive, RemoteOK, Himalayas, Jobicy, Arbeitnow, LinkedIn beta) **and the career pages of ~40 companies** (Greenhouse, Lever and Ashby boards: Stripe, GitLab, Groww, Zeta, OpenAI, Notion…). Location-aware ("India" matches Bengaluru, Pune, Gurugram…).
+2. **Read**: click any job title for the full description with the skills you have (green) and your gaps (amber) highlighted.
+3. **Prepare**: the apply kit gives you a tailored resume and cover letter (editable, downloadable as clean, ATS-readable PDFs) plus **pre-written answers to the usual form questions**: contact details, notice period, salary, work authorization, relocation, "why this company", skill questions.
+4. **Apply**: jobs marked **direct apply** go to the employer's own form, so no job-board account is needed. Paste your answers, attach the PDF, then confirm with **Mark as applied** and the job moves into your tracker.
+
+Fill in **Profile → Application details** once (phone, links, notice period, salary, work authorization) and every application is pre-filled. CareerNorth doesn't submit forms for you: employer sites and LinkedIn/Naukri/Indeed don't allow automated submissions, and you should review what goes out under your name.
+
 ```
 src/            shared engine (parser, ATS scorer, fit, tailoring, job-board search) + CLI
 test/           engine tests (vitest)

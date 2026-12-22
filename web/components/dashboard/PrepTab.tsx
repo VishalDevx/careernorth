@@ -26,7 +26,7 @@ export default function PrepTab() {
     return (
       <div>
         <Heading
-          eyebrow="// interview prep"
+          eyebrow="Interview prep"
           title="Interview prep"
           sub="Pick a job and get a practice plan built from your resume and the role."
         />
@@ -37,7 +37,7 @@ export default function PrepTab() {
 
   const fullText = useMemo(() => {
     if (!plan) return "";
-    const lines = [`# CareerNorth interview prep — ${plan.role} at ${plan.company}`, ""];
+    const lines = [`# CareerNorth interview prep: ${plan.role} at ${plan.company}`, ""];
     if (plan.focusAreas.length) {
       lines.push("## Focus areas", ...plan.focusAreas.map((f) => `- ${f}`), "");
     }
@@ -55,7 +55,7 @@ export default function PrepTab() {
   return (
     <div>
       <Heading
-        eyebrow="// interview prep"
+        eyebrow="Interview prep"
         title="Interview prep"
         sub="A practice plan generated from your resume and the target role."
       />
@@ -68,10 +68,10 @@ export default function PrepTab() {
                 key={j.id}
                 onClick={() => setLocal(j.id)}
                 className={`rounded-lg border px-3 py-1.5 text-xs transition-colors ${
-                  local === j.id
-                    ? "border-pulse/40 bg-pulse/10 font-medium text-pulse"
-                    : "border-line bg-card text-slate2 hover:text-ink"
-                }`}
+ local === j.id
+ ? "border-pulse/40 bg-pulse/10 font-medium text-pulse"
+ : "border-line bg-card text-slate2 hover:text-ink"
+ }`}
               >
                 {j.title ?? "Untitled"} {j.fit ? `· ${j.fit.score}` : ""}
               </button>
@@ -100,7 +100,7 @@ export default function PrepTab() {
                 <Card>
                   <div className="flex items-center gap-2">
                     <Lightbulb className="h-4 w-4 text-north" />
-                    <p className="eyebrow">// what to prep first</p>
+                    <p className="eyebrow">What to prep first</p>
                   </div>
                   <ul className="mt-3 space-y-2">
                     {plan.focusAreas.map((f) => (
@@ -114,22 +114,22 @@ export default function PrepTab() {
 
               <PrepSection
                 icon={<Mic className="h-4 w-4 text-pulse" />}
-                label="// technical questions"
+                label="Technical questions"
                 items={plan.technical}
               />
               <PrepSection
                 icon={<MessagesSquare className="h-4 w-4 text-north" />}
-                label="// behavioral questions"
+                label="Behavioral questions"
                 items={plan.behavioral}
               />
               <PrepSection
                 icon={<GraduationCap className="h-4 w-4 text-pulse" />}
-                label="// why this role"
+                label="Why this role"
                 items={plan.roleFit}
               />
 
               <Card>
-                <p className="eyebrow">// talking points</p>
+                <p className="eyebrow">Talking points</p>
                 <ul className="mt-3 space-y-2">
                   {plan.talkingPoints.map((t) => (
                     <li key={t} className="flex gap-2 text-sm text-slate2">
@@ -140,7 +140,7 @@ export default function PrepTab() {
               </Card>
 
               <Card>
-                <p className="eyebrow">// questions to ask them</p>
+                <p className="eyebrow">Questions to ask them</p>
                 <ul className="mt-3 space-y-2">
                   {plan.askThem.map((q) => (
                     <li key={q} className="flex gap-2 text-sm text-slate2">

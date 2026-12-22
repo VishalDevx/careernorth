@@ -40,7 +40,7 @@ export default function HistoryTab() {
   return (
     <div>
       <Heading
-        eyebrow="// history"
+        eyebrow="History"
         title="Your application history"
         sub="Every apply kit you've generated, stored per account."
       />
@@ -48,15 +48,15 @@ export default function HistoryTab() {
       <div className="mb-6 flex items-center gap-2 rounded-xl border border-line bg-card px-4 py-3 text-xs text-slate2">
         {configured ? (
           <>
-            <Database className="h-4 w-4 text-[#16a34a]" />
+            <Database className="h-4 w-4 text-pulse" />
             History synced to your database (Postgres / Supabase).
           </>
         ) : configured === false ? (
           <>
             <HardDrive className="h-4 w-4 text-north" />
-            Database not configured — history is stored in this browser. Add{" "}
+            No database connected, so history is kept in this browser. Add{" "}
             <code className="mx-1 rounded bg-bg2 px-1.5 py-0.5 font-mono text-[11px] text-north">DATABASE_URL</code>{" "}
-            to <code className="mx-1 rounded bg-bg2 px-1.5 py-0.5 font-mono text-[11px] text-north">web/.env.local</code> to sync across devices.
+            to <code className="mx-1 rounded bg-bg2 px-1.5 py-0.5 font-mono text-[11px] text-north">web/.env</code> to sync across devices.
           </>
         ) : (
           <span className="text-faint">Loading…</span>
@@ -77,7 +77,7 @@ export default function HistoryTab() {
           {items.map((k) => (
             <Card key={k.id} className="p-0">
               <div className="flex flex-wrap items-center gap-3 p-5">
-                <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-pulse to-north text-white">
+                <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-pulse text-white">
                   <Sparkles className="h-5 w-5" />
                 </span>
                 <div className="min-w-0 flex-1">
@@ -93,7 +93,7 @@ export default function HistoryTab() {
                     })}{" "}
                     ·{" "}
                     {k.fitScore != null && (
-                      <span className={k.fitScore >= 65 ? "text-[#16a34a]" : "text-amber-600"}>
+                      <span className={k.fitScore >= 65 ? "text-pulse" : "text-amber-600"}>
                         {k.fitScore}/100 fit ·{" "}
                       </span>
                     )}
@@ -132,8 +132,8 @@ export default function HistoryTab() {
                         </div>
                         <div
                           className={`mt-2 max-h-56 overflow-y-auto whitespace-pre-wrap rounded-lg bg-bg2 p-3 text-sm leading-relaxed text-slate2 ${
-                            b.mono ? "font-mono text-xs" : ""
-                          }`}
+ b.mono ? "font-mono text-xs" : ""
+ }`}
                         >
                           {text}
                         </div>

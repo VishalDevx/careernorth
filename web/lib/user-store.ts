@@ -10,7 +10,37 @@ export interface UserProfile {
   platforms: string[];
   bio: string;
   onboarded: boolean;
+  /** Details most application forms ask for; reused to prefill answers. */
+  apply: ApplyDetails;
 }
+
+export interface ApplyDetails {
+  phone: string;
+  linkedin: string;
+  github: string;
+  portfolio: string;
+  noticePeriod: string;
+  currentSalary: string;
+  expectedSalary: string;
+  workAuthorization: string;
+  relocate: "yes" | "no" | "depends";
+  yearsExperience: string;
+  pronouns: string;
+}
+
+export const DEFAULT_APPLY: ApplyDetails = {
+  phone: "",
+  linkedin: "",
+  github: "",
+  portfolio: "",
+  noticePeriod: "",
+  currentSalary: "",
+  expectedSalary: "",
+  workAuthorization: "",
+  relocate: "depends",
+  yearsExperience: "",
+  pronouns: "",
+};
 
 export interface StoredResume {
   id: string;
@@ -38,6 +68,7 @@ export const DEFAULT_PROFILE: UserProfile = {
   platforms: ["linkedin", "naukri", "indeed"],
   bio: "",
   onboarded: false,
+  apply: DEFAULT_APPLY,
 };
 
 function slug(email: string): string {
@@ -68,7 +99,12 @@ function write(email: string, k: string, value: unknown) {
 }
 
 export function getProfile(email: string): UserProfile {
-  return read<UserProfile>(email, "profile", DEFAULT_PROFILE);
+  return normalizeProfile(read<Partial<UserProfile>>(email, "profile", DEFAULT_PROFILE));
+}
+
+/** Fill fields added in newer versions so older saved profiles keep working. */
+export function normalizeProfile(p: Partial<UserProfile> | null | undefined): UserProfile {
+  return { ...DEFAULT_PROFILE, ...(p ?? {}), apply: { ...DEFAULT_APPLY, ...(p?.apply ?? {}) } };
 }
 
 export function setProfile(email: string, profile: UserProfile) {

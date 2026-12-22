@@ -1,7 +1,9 @@
 /**
  * Minimal provider-agnostic chat completion for the optional "AI polish"
- * feature. Configure ONE key in web/.env.local:
+ * feature. Configure ONE key in web/.env:
  *   OPENROUTER_API_KEY | GROQ_API_KEY | OPENAI_API_KEY | ANTHROPIC_API_KEY
+ * Anthropic is tried first (default model claude-opus-5-5; set ANTHROPIC_MODEL
+ * to e.g. claude-sonnet-5-5 to trade quality for cost).
  * Force a provider with LLM_PROVIDER=openrouter|groq|openai|anthropic.
  * Without a key, CareerNorth keeps using its deterministic tailoring.
  */
@@ -18,7 +20,7 @@ const DEFAULT_MODELS: Record<Provider, string> = {
   openrouter: "openai/gpt-4o-mini",
   groq: "llama-3.3-70b-versatile",
   openai: "gpt-4o-mini",
-  anthropic: "claude-haiku-5-5",
+  anthropic: "claude-opus-5-5",
 };
 
 const KEY_ENV: Record<Provider, string> = {
@@ -37,7 +39,7 @@ const MODEL_ENV: Record<Provider, string> = {
 
 export function llmConfig(): ProviderConfig | null {
   const forced = process.env.LLM_PROVIDER?.toLowerCase() as Provider | undefined;
-  const order: Provider[] = forced && forced in KEY_ENV ? [forced] : ["openrouter", "groq", "openai", "anthropic"];
+  const order: Provider[] = forced && forced in KEY_ENV ? [forced] : ["anthropic", "openrouter", "groq", "openai"];
   for (const provider of order) {
     const apiKey = process.env[KEY_ENV[provider]]?.trim();
     if (apiKey) {
@@ -58,10 +60,10 @@ const OPENAI_COMPATIBLE_URL: Record<Exclude<Provider, "anthropic">, string> = {
 };
 
 /** One system + user turn, returns the model's text. Throws on failure. */
-export async function complete(system: string, user: string, maxTokens = 2500): Promise<string> {
+export async function complete(system: string, user: string, maxTokens = 2500, timeoutMs = 90_000): Promise<string> {
   const cfg = llmConfig();
   if (!cfg) throw new Error("No LLM API key configured.");
-  const signal = AbortSignal.timeout(60_000);
+  const signal = AbortSignal.timeout(timeoutMs);
 
   if (cfg.provider === "anthropic") {
     const res = await fetch("https://api.anthropic.com/v1/messages", {

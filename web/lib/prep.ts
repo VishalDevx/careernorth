@@ -32,7 +32,7 @@ const BEHAVIORAL_PROMPTS: Array<[string, string]> = [
   ],
   [
     "Tell me about a time you failed or a project that didn't work out.",
-    "Show ownership and what you changed afterward — growth beats perfection.",
+    "Show ownership and what you changed afterward. Growth beats perfection.",
   ],
   [
     "How do you handle unclear requirements or an ambiguous problem?",
@@ -58,7 +58,7 @@ export function generatePrep(
   for (const skill of fit.keyGaps.slice(0, 4)) {
     technical.push({
       question: `The role mentions ${skill}. Do you have hands-on experience with it? If not, how would you ramp up?`,
-      tip: "It's fine to be honest — pair the 'not yet' with adjacent experience and a plan.",
+      tip: "It's fine to be honest. Pair the 'not yet' with adjacent experience and a plan.",
     });
   }
   if (technical.length === 0) {
@@ -76,7 +76,7 @@ export function generatePrep(
   const roleFit: PrepItem[] = [
     {
       question: `Why are you interested in the ${role} role at ${company}?`,
-      tip: "Tie their problems to your specific experience — name a thing they do and how you'd help.",
+      tip: "Tie their problems to your specific experience: name a thing they do and how you'd help.",
     },
     {
       question: `What do you know about ${company}?`,
@@ -95,7 +95,7 @@ export function generatePrep(
   }
   if (fit.missingSkills.length > 0) {
     roleFit.push({
-      question: `The resume doesn't surface ${fit.missingSkills.slice(0, 3).join(", ")} — how relevant is that gap to this role for you?`,
+      question: `The resume doesn't surface ${fit.missingSkills.slice(0, 3).join(", ")}. How relevant is that gap to this role for you?`,
       tip: "Own it early and pivot to transferable strengths.",
     });
   }
@@ -103,7 +103,7 @@ export function generatePrep(
   const talkingPoints = [
     ...fit.matchedSkills.slice(0, 5).map((s) => `Deep, proven experience with ${s}`),
     ...fit.reasoning.slice(0, 2),
-    `A clear fit for the ${role} — ${fit.score}/100 match score`,
+    `A clear fit for the ${role}, with a ${fit.score}/100 match score`,
   ];
   if (parsed.name) talkingPoints.push(`Backed by a resume that already mirrors this job's keywords`);
 

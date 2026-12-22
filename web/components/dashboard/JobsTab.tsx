@@ -30,6 +30,7 @@ import type { LoadedJob, Tab } from "./types";
 import type { TrackerStatus } from "@/lib/user-store";
 
 const SOURCES = [
+  { id: "companies", label: "Company sites" },
   { id: "remotive", label: "Remotive" },
   { id: "remoteok", label: "RemoteOK" },
   { id: "himalayas", label: "Himalayas" },
@@ -38,7 +39,7 @@ const SOURCES = [
   { id: "linkedin", label: "LinkedIn (beta)" },
 ] as const;
 type SourceId = (typeof SOURCES)[number]["id"];
-const DEFAULT_SOURCES: SourceId[] = ["remotive", "remoteok", "himalayas", "jobicy", "arbeitnow"];
+const DEFAULT_SOURCES: SourceId[] = ["companies", "remotive", "remoteok", "himalayas", "jobicy", "arbeitnow"];
 
 interface SearchResponse {
   jobs?: Array<{
@@ -51,6 +52,8 @@ interface SearchResponse {
     source: string;
     postedAt?: string;
     salary?: string;
+    applyUrl?: string;
+    applyType?: "direct" | "board";
   }>;
   sources?: Array<{ source: string; ok: boolean; count: number; error?: string }>;
   links?: Array<{ id: string; label: string; url: string }>;
@@ -95,6 +98,11 @@ export default function JobsTab({ onNavigate }: { onNavigate: (t: Tab) => void }
   const [boardLinks, setBoardLinks] = useState<SearchResponse["links"]>([]);
   const [savedForJob, setSavedForJob] = useState<string | null>(null);
   const [kitJob, setKitJob] = useState<LoadedJob | null>(null);
+  const [kitTab, setKitTab] = useState<"job" | "resume">("resume");
+  const openKit = (j: LoadedJob, t: "job" | "resume" = "resume") => {
+    setKitTab(t);
+    setKitJob(j);
+  };
 
   const selectedJob = jobs.find((j) => j.id === selectedJobId) ?? null;
   const guessed = useMemo(() => guessJobMeta(jdText), [jdText]);
@@ -148,7 +156,7 @@ export default function JobsTab({ onNavigate }: { onNavigate: (t: Tab) => void }
         );
       } else if (found.length > 0) {
         setSearchInfo(
-          `Found ${found.length} role${found.length === 1 ? "" : "s"} (${fresh.length} new) — ranked by fit below.` +
+          `Found ${found.length} role${found.length === 1 ? "" : "s"} (${fresh.length} new), ranked by fit below.` +
             (failed.length ? ` ${failed.join(", ")} didn't respond.` : ""),
         );
       }
@@ -171,23 +179,23 @@ export default function JobsTab({ onNavigate }: { onNavigate: (t: Tab) => void }
   }
 
   const inputCls =
-    "w-full rounded-lg border border-line bg-bg2 px-3 py-2.5 text-sm outline-none placeholder:text-faint focus:border-pulse/50";
+    "w-full rounded-lg border border-line2 bg-card px-3 py-2.5 text-sm outline-none placeholder:text-faint focus:border-pulse focus:ring-2 focus:ring-pulse/15";
 
   return (
     <div>
       <Heading
-        eyebrow="// jobs"
+        eyebrow="Jobs"
         title="Find your best-fit jobs"
-        sub="Paste a description or search platforms — each role is scored against your active resume."
+        sub="Search job boards and company career pages, or paste a description. Every role is scored against your active resume."
       />
 
       <div className="grid gap-4 md:grid-cols-2">
         <Card>
-          <p className="eyebrow">// paste a description</p>
+          <p className="eyebrow">Paste a description</p>
           <textarea
             value={jdText}
             onChange={(e) => setJdText(e.target.value)}
-            placeholder="Paste a job description from any site — LinkedIn, Naukri, a company careers page…"
+            placeholder="Paste a job description from LinkedIn, Naukri or a careers page"
             className={`${inputCls} mt-3 h-28 resize-y`}
           />
           <div className="mt-2 grid gap-2 sm:grid-cols-2">
@@ -207,7 +215,7 @@ export default function JobsTab({ onNavigate }: { onNavigate: (t: Tab) => void }
           <input
             value={jdUrl}
             onChange={(e) => setJdUrl(e.target.value)}
-            placeholder="Job link (optional) — https://…"
+            placeholder="Job link (optional)"
             className={`${inputCls} mt-2`}
           />
           <button
@@ -220,7 +228,7 @@ export default function JobsTab({ onNavigate }: { onNavigate: (t: Tab) => void }
         </Card>
 
         <Card>
-          <p className="eyebrow">// search job boards</p>
+          <p className="eyebrow">Search job boards</p>
           <input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
@@ -232,7 +240,7 @@ export default function JobsTab({ onNavigate }: { onNavigate: (t: Tab) => void }
             value={location}
             onChange={(e) => setLocation(e.target.value)}
             onKeyDown={(e) => e.key === "Enter" && search()}
-            placeholder="Location (optional) — e.g. India, Germany, Remote"
+            placeholder="Location (optional), e.g. India or Remote"
             className={`${inputCls} mt-2`}
           />
           <div className="mt-2.5 flex flex-wrap gap-1.5">
@@ -241,9 +249,9 @@ export default function JobsTab({ onNavigate }: { onNavigate: (t: Tab) => void }
                 key={p.id}
                 onClick={() => toggleSource(p.id)}
                 aria-pressed={sources.includes(p.id)}
-                className={`rounded-md px-2.5 py-1 font-mono text-[11px] uppercase tracking-wide transition-colors ${
-                  sources.includes(p.id) ? "bg-pulse/10 text-pulse" : "bg-bg2 text-faint hover:text-slate2"
-                }`}
+                className={`rounded-md px-2.5 py-1 text-[12px] transition-colors ${
+ sources.includes(p.id) ? "bg-pulse/10 text-pulse" : "bg-bg2 text-faint hover:text-slate2"
+ }`}
               >
                 {p.label}
               </button>
@@ -284,13 +292,13 @@ export default function JobsTab({ onNavigate }: { onNavigate: (t: Tab) => void }
 
       {!parsed && (
         <p className="mt-4 rounded-xl border border-north/25 bg-north/5 px-4 py-3 text-sm text-slate2">
-          Add an active resume first — job scores are computed against your resume.
+          Add a resume first. Jobs are scored against it.
         </p>
       )}
 
       {/* Shortlist */}
       <div className="mt-8">
-        <p className="eyebrow">// shortlist · ranked by fit</p>
+        <p className="eyebrow">Shortlist · ranked by fit</p>
         {sorted.length === 0 ? (
           <div className="mt-4">
             <EmptyState
@@ -308,14 +316,26 @@ export default function JobsTab({ onNavigate }: { onNavigate: (t: Tab) => void }
               return (
                 <div
                   key={j.id}
-                  className={`rounded-xl border bg-card p-4 shadow-[var(--shadow-card)] transition-colors hover:border-pulse/25 ${
-                    strongFit ? "border-[#16a34a]/25" : "border-line"
-                  }`}
+                  className={`rounded-xl border bg-card p-4 transition-colors hover:border-pulse/25 ${
+ strongFit ? "border-pulse/25" : "border-line"
+ }`}
                 >
                   <div className="flex flex-wrap items-center gap-3">
                     <div className="min-w-0 flex-1">
                       <p className="truncate font-medium">
-                        {j.title ?? "Untitled role"}
+                        <button
+                          onClick={() => parsed && openKit(j, "job")}
+                          className="text-left hover:text-pulse hover:underline disabled:hover:no-underline"
+                          disabled={!parsed}
+                          title={parsed ? "View full job" : "Add a resume to view and apply"}
+                        >
+                          {j.title ?? "Untitled role"}
+                        </button>
+                        {j.applyType === "direct" && (
+                          <span className="ml-2 rounded bg-pulse/10 px-1.5 py-0.5 align-middle text-[10px] font-semibold text-pulse" title="Apply on the employer's own site: no job-board account needed">
+                            direct apply
+                          </span>
+                        )}
                         {j.company && (
                           <span className="ml-2 text-sm font-normal text-slate2">@ {j.company}</span>
                         )}
@@ -337,7 +357,7 @@ export default function JobsTab({ onNavigate }: { onNavigate: (t: Tab) => void }
                           )}
                         </p>
                       )}
-                      <p className="mt-1 flex items-center gap-2 font-mono text-[10px] uppercase tracking-widest text-faint">
+                      <p className="mt-1 flex items-center gap-2 text-[11.5px] text-faint">
                         <span>{j.source}</span>
                         {safeHost(j.url) ? (
                           <a
@@ -357,12 +377,12 @@ export default function JobsTab({ onNavigate }: { onNavigate: (t: Tab) => void }
                     {fit && (
                       <div className="flex items-center gap-3">
                         <div className="text-right">
-                          <div className="font-display text-2xl font-bold">
-                            <span className={strongFit ? "text-[#16a34a]" : "text-amber-600"}>
+                          <div className="font-serif text-[30px] leading-none">
+                            <span className={strongFit ? "text-pulse" : "text-amber-600"}>
                               {fit.score}
                             </span>
                           </div>
-                          <div className="text-[10px] uppercase tracking-widest text-faint">
+                          <div className="text-[10px] text-faint">
                             {strongFit ? "ready to apply" : "needs redesign"}
                           </div>
                         </div>
@@ -375,7 +395,7 @@ export default function JobsTab({ onNavigate }: { onNavigate: (t: Tab) => void }
                         strongFit ? (
                           <>
                             <button
-                              onClick={() => setKitJob(j)}
+                              onClick={() => openKit(j)}
                               className="btn-primary gap-1.5 text-xs"
                             >
                               <Rocket className="h-3.5 w-3.5" /> Apply now
@@ -396,7 +416,7 @@ export default function JobsTab({ onNavigate }: { onNavigate: (t: Tab) => void }
                               <PenLine className="h-3.5 w-3.5" /> Redesign resume first
                             </button>
                             <button
-                              onClick={() => setKitJob(j)}
+                              onClick={() => openKit(j)}
                               className="btn-ghost gap-1.5 text-xs"
                             >
                               <Sparkles className="h-3.5 w-3.5" /> Apply kit
@@ -431,8 +451,8 @@ export default function JobsTab({ onNavigate }: { onNavigate: (t: Tab) => void }
                       <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-500" />
                       <p>
                         {fit.score >= 45
-                          ? "Decent overlap, but not a slam-dunk. Redesign your resume to this role before applying to maximize your shortlist odds."
-                          : "Weak fit — key skills are missing. Redesign your resume against this posting, or spend effort on stronger matches instead."}
+                          ? "Good overlap, with a few gaps. Tailor your resume to this posting before you apply."
+                          : "Weak fit: key skills are missing. Tailor your resume for this posting, or spend the time on stronger matches."}
                       </p>
                     </div>
                   )}
@@ -449,7 +469,7 @@ export default function JobsTab({ onNavigate }: { onNavigate: (t: Tab) => void }
           job={selectedJob}
           parsed={parsed}
           activeResumeName={activeResume?.name}
-          onOpenKit={() => setKitJob(selectedJob)}
+          onOpenKit={() => openKit(selectedJob)}
           onSaveResume={(name, text) => {
             addResume(name, text);
             setSavedForJob(selectedJob.id);
@@ -467,6 +487,7 @@ export default function JobsTab({ onNavigate }: { onNavigate: (t: Tab) => void }
           email={email}
           onClose={() => setKitJob(null)}
           onOpenTailor={() => setSelectedJobId(kitJob.id)}
+          initialTab={kitTab}
         />
       )}
     </div>
@@ -514,7 +535,7 @@ function TailorPanel({
 
   const downloadHref = () => {
     const content = [
-      "# CareerNorth — tailored application",
+      "# CareerNorth: tailored application",
       "",
       "## Summary draft",
       t.summaryDraft,
@@ -541,7 +562,7 @@ function TailorPanel({
   return (
     <div className="mt-8">
       <div className="flex items-center justify-between">
-        <p className="eyebrow">// redesign resume for this role</p>
+        <p className="eyebrow">Redesign resume for this role</p>
         <button onClick={onPrep} className="inline-flex items-center gap-1.5 text-sm font-medium text-pulse hover:underline">
           <GraduationCap className="h-4 w-4" /> Prepare for the interview
         </button>
@@ -559,8 +580,8 @@ function TailorPanel({
             <span className="flex items-center gap-1.5">
               <span
                 className={`flex h-5 w-5 items-center justify-center rounded-full font-mono text-[10px] font-bold ${
-                  active ? "bg-gradient-to-br from-pulse to-north text-white" : "bg-bg2 text-faint"
-                }`}
+ active ? "bg-pulse text-white" : "bg-bg2 text-faint"
+ }`}
               >
                 {n}
               </span>
@@ -570,15 +591,15 @@ function TailorPanel({
         ))}
       </div>
 
-      <div className="mt-4 rounded-2xl border border-line bg-card p-5 shadow-[var(--shadow-card)]">
+      <div className="mt-4 rounded-2xl border border-line bg-card p-5">
         <div className="flex flex-wrap items-center gap-2">
           <p className="font-display font-semibold">{job.title ?? "Untitled role"}</p>
           {job.company && <span className="text-sm text-slate2">@ {job.company}</span>}
           {job.fit && (
             <span
               className={`rounded-md px-2 py-0.5 text-xs font-medium ${
-                strongFit ? "bg-[#16a34a]/10 text-[#16a34a]" : "bg-pulse/10 text-pulse"
-              }`}
+ strongFit ? "bg-pulse/10 text-pulse" : "bg-pulse/10 text-pulse"
+ }`}
             >
               fit {job.fit.score}/100
             </span>
@@ -595,19 +616,19 @@ function TailorPanel({
       </div>
 
       <div className="mt-4 space-y-4">
-        <div className="rounded-2xl border border-line bg-card p-5 shadow-[var(--shadow-card)]">
-          <p className="eyebrow">// highlight skills</p>
+        <div className="rounded-2xl border border-line bg-card p-5">
+          <p className="eyebrow">Highlight skills</p>
           <div className="mt-3 flex flex-wrap gap-2">
             {tailored.highlightSkills.map((s) => (
-              <span key={s} className="rounded-md bg-pulse/10 px-2.5 py-1 font-mono text-xs text-pulse">
+              <span key={s} className="rounded-md bg-pulse/10 px-2.5 py-1 text-xs text-pulse">
                 {s}
               </span>
             ))}
           </div>
         </div>
 
-        <div className="rounded-2xl border border-line bg-card p-5 shadow-[var(--shadow-card)]">
-          <p className="eyebrow">// structure & bullets</p>
+        <div className="rounded-2xl border border-line bg-card p-5">
+          <p className="eyebrow">Structure & bullets</p>
           <ul className="mt-3 space-y-2 text-sm text-slate2">
             {tailored.structureNotes.map((s) => (
               <li key={s} className="flex gap-2">
@@ -623,9 +644,9 @@ function TailorPanel({
         </div>
 
         {blocks.map(([key, label, text]) => (
-          <div key={key} className="rounded-2xl border border-line bg-card p-5 shadow-[var(--shadow-card)]">
+          <div key={key} className="rounded-2xl border border-line bg-card p-5">
             <div className="flex items-center justify-between">
-              <p className="eyebrow">// {label.toLowerCase()}</p>
+              <p className="eyebrow">{label}</p>
               <CopyButton text={text} />
             </div>
             <p className="mt-3 whitespace-pre-wrap text-sm leading-relaxed text-ink">{text}</p>
@@ -633,13 +654,13 @@ function TailorPanel({
         ))}
 
         {/* Build a tailored resume */}
-        <div className="rounded-2xl border border-line bg-card p-5 shadow-[var(--shadow-card)]">
+        <div className="rounded-2xl border border-line bg-card p-5">
           <div className="flex items-center gap-2">
             <FileText className="h-4 w-4 text-pulse" />
-            <p className="eyebrow">// resume for this role</p>
+            <p className="eyebrow">Resume for this role</p>
           </div>
           <p className="mt-2 text-sm text-slate2">
-            Generate a ready-to-apply resume for {job.title ?? "this role"} — your summary rewritten, skills
+            Generate a ready-to-apply resume for {job.title ?? "this role"}: your summary rewritten, skills
             re-ordered to mirror the posting{activeResumeName ? `, based on "${activeResumeName}"` : ""}.
           </p>
           <div className="mt-3 flex flex-wrap gap-2">
@@ -659,7 +680,7 @@ function TailorPanel({
           <div className="mt-4 flex items-start gap-2 rounded-lg bg-bg2 p-3 text-xs text-slate2">
             <ClipboardList className="mt-0.5 h-4 w-4 shrink-0 text-pulse" />
             <p>
-              CareerNorth prepares every application but never submits forms for you — you review, then apply.
+              CareerNorth prepares every application but never submits forms for you. You review, then apply.
               Each kit is saved to your History so you can come back to it anytime.
             </p>
           </div>

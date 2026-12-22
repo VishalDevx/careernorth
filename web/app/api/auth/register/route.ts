@@ -6,7 +6,7 @@ export async function POST(req: Request) {
   try {
     if (!isDbConfigured()) {
       return NextResponse.json(
-        { error: "Database is not configured. Add DATABASE_URL to web/.env.local to enable username & password accounts." },
+        { error: "Database is not configured. Add DATABASE_URL to web/.env to enable username & password accounts." },
         { status: 503 },
       );
     }

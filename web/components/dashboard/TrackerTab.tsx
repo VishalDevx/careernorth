@@ -10,7 +10,7 @@ const COLUMNS: Array<{ id: TrackerStatus; label: string; dot: string }> = [
   { id: "saved", label: "Saved", dot: "bg-faint" },
   { id: "applied", label: "Applied", dot: "bg-pulse" },
   { id: "interview", label: "Interview", dot: "bg-north" },
-  { id: "offer", label: "Offer", dot: "bg-[#16a34a]" },
+  { id: "offer", label: "Offer", dot: "bg-pulse" },
   { id: "rejected", label: "Rejected", dot: "bg-cyber" },
 ];
 
@@ -39,7 +39,7 @@ export default function TrackerTab() {
   return (
     <div>
       <Heading
-        eyebrow="// tracker"
+        eyebrow="Tracker"
         title="Application tracker"
         sub="Move every role through your pipeline and keep notes as you go."
       />
@@ -57,7 +57,7 @@ export default function TrackerTab() {
               <div key={col.id} className="min-h-[160px] rounded-2xl border border-line bg-bg2/50 p-3">
                 <div className="mb-3 flex items-center gap-2 px-1">
                   <span className={`h-2 w-2 rounded-full ${col.dot}`} />
-                  <p className="text-xs font-semibold uppercase tracking-widest text-slate2">{col.label}</p>
+                  <p className="text-xs font-semibold text-slate2">{col.label}</p>
                   <span className="ml-auto rounded-md bg-card px-1.5 py-0.5 font-mono text-[10px] text-faint">
                     {items.length}
                   </span>
@@ -71,7 +71,7 @@ export default function TrackerTab() {
                         {job?.company && <p className="text-xs text-slate2">{job.company}</p>}
                         <div className="mt-1.5 flex items-center gap-2 text-[10px] text-faint">
                           {job?.fit && <span className="font-mono">fit {job.fit.score}</span>}
-                          {job?.source && <span className="uppercase tracking-wider">{job.source}</span>}
+                          {job?.source && <span className="">{job.source}</span>}
                         </div>
 
                         {editingNote === t.jobId ? (
@@ -135,7 +135,7 @@ export default function TrackerTab() {
 
       {untracked.length > 0 && (
         <Card className="mt-6">
-          <p className="eyebrow">// add from shortlist</p>
+          <p className="eyebrow">Add from shortlist</p>
           <div className="mt-3 flex flex-wrap gap-2">
             {untracked.slice(0, 12).map((j) => (
               <button

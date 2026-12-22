@@ -20,7 +20,6 @@ import {
   GraduationCap,
   UserCircle,
   LogOut,
-  ArrowLeft,
   History,
   Workflow,
   Cloud,
@@ -69,6 +68,7 @@ interface DashboardCtxValue {
   setJobNote: (jobId: string, note: string) => void;
   resetWorkspace: () => void;
   syncState: SyncState;
+  setActiveTabTo: (t: Tab) => void;
 }
 
 export type SyncState = "local" | "loading" | "saving" | "synced" | "error";
@@ -87,9 +87,16 @@ const TABS: Array<{ id: Tab; label: string; icon: typeof LayoutDashboard }> = [
   { id: "resumes", label: "Resumes", icon: FileText },
   { id: "jobs", label: "Jobs", icon: Search },
   { id: "tracker", label: "Tracker", icon: KanbanSquare },
-  { id: "prep", label: "Interview Prep", icon: GraduationCap },
+  { id: "prep", label: "Interview prep", icon: GraduationCap },
   { id: "profile", label: "Profile", icon: UserCircle },
   { id: "history", label: "History", icon: History },
+];
+
+const NAV_GROUPS: Array<{ label: string; tabs: Tab[] }> = [
+  { label: "Home", tabs: ["overview", "pipeline"] },
+  { label: "Job search", tabs: ["jobs", "resumes", "tracker"] },
+  { label: "Prepare", tabs: ["prep"] },
+  { label: "Account", tabs: ["profile", "history"] },
 ];
 
 type DashboardProps = { email: string; name: string; image: string | null };
@@ -218,7 +225,7 @@ function DashboardInner({ email, name, image }: DashboardProps) {
         if (body.data && (body.updatedAt ?? 0) > localAt) {
           applyingRemote.current = true;
           const d = body.data;
-          if (d.profile) setProfile({ ...store.DEFAULT_PROFILE, ...d.profile });
+          if (d.profile) setProfile(store.normalizeProfile(d.profile));
           if (Array.isArray(d.resumes)) setResumes(d.resumes);
           if (d.activeResumeId !== undefined) setActiveResumeId(d.activeResumeId);
           if (Array.isArray(d.jobs)) setJobs(stripFit(d.jobs as LoadedJob[]));
@@ -366,6 +373,7 @@ function DashboardInner({ email, name, image }: DashboardProps) {
     setJobNote: (jobId, note) => upsertTracker(jobId, { note }),
     resetWorkspace,
     syncState,
+    setActiveTabTo: setTab,
   };
 
   const displayName = profile.name || name || "there";
@@ -377,82 +385,93 @@ function DashboardInner({ email, name, image }: DashboardProps) {
       ) : (
       <div className="flex min-h-screen bg-bg">
         {/* Sidebar */}
-        <aside className="glass-strong sticky top-0 flex h-screen w-[68px] shrink-0 flex-col border-r border-line py-5 sm:w-64 sm:px-4">
-          <Link href="/" className="mb-8 flex items-center gap-2.5 px-2 sm:px-1">
-            <LogoMark size={36} />
-            <span className="hidden font-display text-base font-semibold tracking-tight sm:block">
-              Career<span className="text-gradient">North</span>
-            </span>
+        <aside className="sticky top-0 flex h-screen w-[64px] shrink-0 flex-col border-r border-line bg-bg2/60 py-4 sm:w-60 sm:px-3">
+          <Link href="/" className="mb-6 flex items-center gap-2 px-2.5" title="CareerNorth home">
+            <LogoMark size={26} />
+            <span className="hidden text-[15px] font-semibold tracking-[-0.02em] sm:block">CareerNorth</span>
           </Link>
 
-          <nav className="flex flex-col gap-1">
-            {TABS.map((t) => (
-              <button
-                key={t.id}
-                onClick={() => setTab(t.id)}
-                className={`flex items-center gap-3 rounded-lg px-2.5 py-2.5 text-sm transition-colors ${
-                  tab === t.id
-                    ? "bg-pulse/10 font-medium text-pulse"
-                    : "text-slate2 hover:bg-bg2 hover:text-ink"
-                }`}
-                title={t.label}
-              >
-                <t.icon className="h-4.5 w-4.5 shrink-0" />
-                <span className="hidden sm:block">{t.label}</span>
-              </button>
+          <nav className="flex flex-col gap-4 overflow-y-auto">
+            {NAV_GROUPS.map((g) => (
+              <div key={g.label}>
+                <p className="mb-1 hidden px-2.5 text-[11px] font-medium text-faint sm:block">{g.label}</p>
+                <div className="flex flex-col gap-px">
+                  {g.tabs.map((id) => {
+                    const t = TABS.find((x) => x.id === id)!;
+                    const count = id === "jobs" ? jobs.length : id === "tracker" ? tracker.length : id === "resumes" ? resumes.length : 0;
+                    const active = tab === t.id;
+                    return (
+                      <button
+                        key={t.id}
+                        onClick={() => setTab(t.id)}
+                        aria-current={active ? "page" : undefined}
+                        className={`flex items-center gap-2.5 rounded-md px-2.5 py-[7px] text-[13.5px] transition-colors ${
+                          active ? "bg-card font-medium text-ink ring-1 ring-line" : "text-slate2 hover:bg-card/70 hover:text-ink"
+                        }`}
+                        title={t.label}
+                      >
+                        <t.icon className={`h-4 w-4 shrink-0 ${active ? "text-pulse" : ""}`} strokeWidth={1.8} />
+                        <span className="hidden flex-1 text-left sm:block">{t.label}</span>
+                        {count > 0 && (
+                          <span aria-hidden className="hidden font-mono text-[11px] text-faint sm:block">
+                            {count}
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
             ))}
           </nav>
 
-          <div className="mt-auto hidden space-y-1 sm:block">
-            <Link
-              href="/"
-              className="flex items-center gap-2 px-2.5 py-2 text-xs text-faint transition-colors hover:text-ink"
-            >
-              <ArrowLeft className="h-3.5 w-3.5" /> Back to landing
-            </Link>
-            <button
-              onClick={() => signOut({ callbackUrl: "/" })}
-              className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-xs text-faint transition-colors hover:bg-cyber/10 hover:text-cyber"
-            >
-              <LogOut className="h-3.5 w-3.5" /> Sign out
-            </button>
+          <div className="mt-auto border-t border-line pt-3">
+            <div className="flex items-center gap-2.5 px-1.5">
+              {image ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={image} alt="" className="h-8 w-8 shrink-0 rounded-full object-cover ring-1 ring-line" />
+              ) : (
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-north text-xs font-semibold text-white">
+                  {(displayName[0] ?? "U").toUpperCase()}
+                </span>
+              )}
+              <div className="hidden min-w-0 flex-1 sm:block">
+                <p className="truncate text-[13px] font-medium text-ink">{displayName}</p>
+                <p className="truncate text-[11px] text-faint">{email}</p>
+              </div>
+              <button
+                onClick={() => signOut({ callbackUrl: "/" })}
+                className="hidden h-7 w-7 shrink-0 items-center justify-center rounded-md text-faint transition-colors hover:bg-card hover:text-cyber sm:flex"
+                title="Sign out"
+                aria-label="Sign out"
+              >
+                <LogOut className="h-3.5 w-3.5" />
+              </button>
+            </div>
           </div>
         </aside>
 
         {/* Main */}
-        <div className="relative min-w-0 flex-1">
-          <div className="glow-blob left-[-8%] top-[-10%] h-[340px] w-[340px] bg-pulse/10" />
-          <div className="glow-blob bottom-[-10%] right-[-8%] h-[340px] w-[340px] bg-north/10" />
-
-          <header className="relative z-10 flex h-16 items-center justify-between border-b border-line bg-card/70 px-6 backdrop-blur-xl sm:px-10">
-            <div className="flex items-center gap-3">
-              <div className="font-display text-sm text-slate2 sm:hidden">CareerNorth</div>
-              <h2 className="hidden font-display text-lg font-semibold tracking-tight sm:block">
-                {TABS.find((t) => t.id === tab)?.label}
-              </h2>
-            </div>
-            <div className="flex items-center gap-3">
+        <div className="min-w-0 flex-1">
+          <header className="sticky top-0 z-20 flex h-12 items-center justify-between border-b border-line bg-bg/90 px-5 backdrop-blur sm:px-8">
+            <p className="text-[13px] text-faint">
+              <span className="hidden sm:inline">Workspace</span>
+              <span className="mx-1.5 hidden text-line2 sm:inline">/</span>
+              <span className="font-medium text-ink">{TABS.find((t) => t.id === tab)?.label}</span>
+            </p>
+            <div className="flex items-center gap-4">
               <SyncBadge state={syncState} />
-              <span className="hidden text-sm text-slate2 md:block">Hey, {displayName}</span>
               <button
                 onClick={() => signOut({ callbackUrl: "/" })}
-                className="flex h-8 w-8 items-center justify-center rounded-lg text-faint transition-colors hover:bg-cyber/10 hover:text-cyber sm:hidden"
+                className="flex h-8 w-8 items-center justify-center rounded-md text-faint hover:text-cyber sm:hidden"
                 title="Sign out"
               >
                 <LogOut className="h-4 w-4" />
               </button>
-              {image ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={image} alt="" className="h-8 w-8 rounded-full object-cover ring-1 ring-line" />
-              ) : (
-                <span className="flex h-8 w-8 items-center justify-center rounded-full bg-gradient-to-br from-pulse to-north text-xs font-semibold text-white">
-                  {(displayName[0] ?? "U").toUpperCase()}
-                </span>
-              )}
             </div>
           </header>
 
-          <main className="relative z-10 mx-auto max-w-5xl px-5 py-8 sm:px-8">
+          <main className="mx-auto max-w-5xl px-5 py-8 sm:px-10 sm:py-10">
             {tab === "overview" && <OverviewTab onNavigate={setTab} />}
             {tab === "pipeline" && <PipelineTab onNavigate={setTab} />}
             {tab === "resumes" && <ResumesTab />}
@@ -473,14 +492,14 @@ function SyncBadge({ state }: { state: SyncState }) {
   const map: Record<SyncState, { icon: typeof Cloud; label: string; title: string; cls: string }> = {
     loading: { icon: Loader2, label: "Loading", title: "Loading your workspace…", cls: "text-faint" },
     saving: { icon: Loader2, label: "Saving", title: "Saving to your account…", cls: "text-faint" },
-    synced: { icon: Cloud, label: "Synced", title: "Saved to your account — available on every device.", cls: "text-[#16a34a]" },
+    synced: { icon: Cloud, label: "Synced", title: "Saved to your account, available on every device.", cls: "text-pulse" },
     local: {
       icon: CloudOff,
       label: "This device",
       title: "Saved in this browser only. Sign in with an account and configure DATABASE_URL to sync across devices.",
       cls: "text-faint",
     },
-    error: { icon: CloudOff, label: "Not synced", title: "Couldn't reach the server — changes are kept in this browser.", cls: "text-amber-600" },
+    error: { icon: CloudOff, label: "Not synced", title: "Couldn't reach the server. Changes are kept in this browser.", cls: "text-amber-600" },
   };
   const m = map[state];
   return (

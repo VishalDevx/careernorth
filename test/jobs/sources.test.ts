@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { decodeEntities, htmlToText, relevance } from "../../src/jobs/sources.js";
+import { decodeEntities, fixMojibake, htmlToText, relevance } from "../../src/jobs/sources.js";
 
 describe("htmlToText", () => {
   it("keeps list structure and decodes entities", () => {
@@ -30,5 +30,19 @@ describe("relevance", () => {
 
   it("ignores filler words like remote/jobs", () => {
     expect(relevance({ title: "Data Analyst", description: "" }, "remote data analyst jobs")).toBeGreaterThan(0);
+  });
+});
+
+describe("fixMojibake", () => {
+  it("repairs UTF-8 that was decoded as Windows-1252", () => {
+    expect(fixMojibake("around the doctorâ€™s office")).toBe("around the doctor’s office");
+    expect(fixMojibake("Senior Engineer â€” Kubernetes")).toBe("Senior Engineer — Kubernetes");
+    expect(fixMojibake("CafÃ© MÃ¼nchen")).toBe("Café München");
+  });
+
+  it("leaves correct text alone", () => {
+    expect(fixMojibake("doctor’s office — Bengaluru")).toBe("doctor’s office — Bengaluru");
+    expect(fixMojibake("Plain ASCII title")).toBe("Plain ASCII title");
+    expect(fixMojibake("₹25 LPA, café")).toBe("₹25 LPA, café");
   });
 });

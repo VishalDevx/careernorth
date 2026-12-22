@@ -8,6 +8,10 @@ export interface LoadedJob extends JobPosting {
   salary?: string;
   postedAt?: string;
   addedAt?: number;
+  /** Direct link to the application form, when known. */
+  applyUrl?: string;
+  /** "direct": the employer's own form (Greenhouse/Lever/Ashby), no job-board login. */
+  applyType?: "direct" | "board";
   fit?: ReturnType<typeof analyzeJobFit>;
 }
 

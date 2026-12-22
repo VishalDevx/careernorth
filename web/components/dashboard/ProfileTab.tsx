@@ -1,11 +1,11 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { signOut } from "next-auth/react";
 import { Check, LogOut, RotateCcw } from "lucide-react";
 import { useDashboard } from "./Dashboard";
 import { Heading, Card } from "./shared";
-import type { UserProfile } from "@/lib/user-store";
+import type { ApplyDetails, UserProfile } from "@/lib/user-store";
 
 const EXPERIENCE_OPTIONS: Array<{ id: UserProfile["experience"]; label: string }> = [
   { id: "entry", label: "Entry (0-2 yrs)" },
@@ -18,8 +18,26 @@ const WORK_MODES: Array<UserProfile["workModes"][number]> = ["remote", "hybrid",
 const PLATFORM_OPTIONS = ["linkedin", "naukri", "indeed", "glassdoor", "wellfound", "cutshort", "remoteok"];
 
 export default function ProfileTab() {
-  const { email, image, profile, updateProfile, resumes, jobs, tracker, resetWorkspace } = useDashboard();
-  const [form, setForm] = useState<UserProfile>(profile);
+  const { email, image, profile, updateProfile, resumes, jobs, tracker, resetWorkspace, parsed } = useDashboard();
+  // Prefill application details from the active resume where the user left them blank.
+  const fromResume = useMemo<Partial<ApplyDetails>>(() => {
+    if (!parsed) return {};
+    const link = (re: RegExp) => parsed.links.find((l) => re.test(l)) ?? "";
+    return {
+      phone: parsed.phone ?? "",
+      linkedin: link(/linkedin\./i),
+      github: link(/github\./i),
+      portfolio: parsed.links.find((l) => !/linkedin\.|github\./i.test(l)) ?? "",
+      yearsExperience: parsed.yearsExperience ? String(Math.floor(parsed.yearsExperience)) : "",
+    };
+  }, [parsed]);
+  const [form, setForm] = useState<UserProfile>(() => ({
+    ...profile,
+    apply: Object.fromEntries(
+      Object.entries(profile.apply).map(([k, v]) => [k, v || (fromResume as Record<string, string>)[k] || v]),
+    ) as unknown as ApplyDetails,
+  }));
+  const setApply = (patch: Partial<ApplyDetails>) => setForm((f) => ({ ...f, apply: { ...f.apply, ...patch } }));
   const [saved, setSaved] = useState(false);
   const [confirmReset, setConfirmReset] = useState(false);
 
@@ -40,16 +58,16 @@ export default function ProfileTab() {
   }
 
   const inputCls =
-    "w-full rounded-lg border border-line bg-bg2 px-3 py-2.5 text-sm outline-none placeholder:text-faint focus:border-pulse/50";
-  const labelCls = "mb-1 block text-[11px] uppercase tracking-widest text-faint";
+    "w-full rounded-lg border border-line2 bg-card px-3 py-2.5 text-sm outline-none placeholder:text-faint focus:border-pulse focus:ring-2 focus:ring-pulse/15";
+  const labelCls = "mb-1.5 block text-[13px] font-medium text-slate2";
 
   return (
     <div>
-      <Heading eyebrow="// profile" title="Your profile" sub="CareerNorth uses this to personalize matches and insights." />
+      <Heading eyebrow="Profile" title="Your profile" sub="CareerNorth uses this to personalize matches and insights." />
 
       <div className="grid gap-5 lg:grid-cols-2">
         <Card>
-          <p className="eyebrow">// basics</p>
+          <p className="eyebrow">Basics</p>
           <div className="mt-4 space-y-4">
             <div className="grid gap-3 sm:grid-cols-2">
               <div>
@@ -94,10 +112,10 @@ export default function ProfileTab() {
                     key={m}
                     onClick={() => toggleList("workModes", m)}
                     className={`rounded-lg border px-3 py-1.5 text-xs capitalize transition-colors ${
-                      form.workModes.includes(m)
-                        ? "border-pulse/40 bg-pulse/10 font-medium text-pulse"
-                        : "border-line bg-bg2 text-slate2 hover:text-ink"
-                    }`}
+ form.workModes.includes(m)
+ ? "border-pulse/40 bg-pulse/10 font-medium text-pulse"
+ : "border-line bg-bg2 text-slate2 hover:text-ink"
+ }`}
                   >
                     {m}
                   </button>
@@ -111,11 +129,11 @@ export default function ProfileTab() {
                   <button
                     key={p}
                     onClick={() => toggleList("platforms", p)}
-                    className={`rounded-lg border px-3 py-1.5 font-mono text-[11px] transition-colors ${
-                      form.platforms.includes(p)
-                        ? "border-pulse/40 bg-pulse/10 font-medium text-pulse"
-                        : "border-line bg-bg2 text-slate2 hover:text-ink"
-                    }`}
+                    className={`rounded-lg border px-3 py-1.5 text-[12px] transition-colors ${
+ form.platforms.includes(p)
+ ? "border-pulse/40 bg-pulse/10 font-medium text-pulse"
+ : "border-line bg-bg2 text-slate2 hover:text-ink"
+ }`}
                   >
                     {p}
                   </button>
@@ -132,7 +150,7 @@ export default function ProfileTab() {
 
         <div className="space-y-5">
           <Card>
-            <p className="eyebrow">// workspace</p>
+            <p className="eyebrow">Workspace</p>
             <div className="mt-3 grid grid-cols-3 gap-3 text-center">
               {[
                 ["Resumes", resumes.length],
@@ -140,19 +158,19 @@ export default function ProfileTab() {
                 ["Tracked", tracker.length],
               ].map(([l, n]) => (
                 <div key={l as string} className="rounded-xl bg-bg2 py-3">
-                  <div className="font-display text-2xl font-bold text-gradient">{n as number}</div>
-                  <div className="mt-0.5 text-[10px] uppercase tracking-widest text-faint">{l as string}</div>
+                  <div className="font-serif text-[30px] leading-none text-north">{n as number}</div>
+                  <div className="mt-0.5 text-[10px] text-faint">{l as string}</div>
                 </div>
               ))}
             </div>
             <p className="mt-4 text-xs leading-relaxed text-slate2">
-              Data is stored privately in your browser, scoped to this account (<span className="font-mono text-faint">{email}</span>).
-              Signing out does not delete it.
+              Your data is scoped to this account (<span className="font-mono text-faint">{email}</span>) and kept in this
+              browser, plus your account database when sync is on. Signing out does not delete it.
             </p>
           </Card>
 
           <Card>
-            <p className="eyebrow">// danger zone</p>
+            <p className="eyebrow">Danger zone</p>
             {confirmReset ? (
               <div className="mt-3 rounded-xl border border-cyber/25 bg-cyber/5 p-4">
                 <p className="text-sm font-medium text-cyber">Reset your whole workspace?</p>
@@ -176,13 +194,13 @@ export default function ProfileTab() {
           </Card>
 
           <Card>
-            <p className="eyebrow">// account</p>
+            <p className="eyebrow">Account</p>
             <div className="mt-3 flex items-center gap-3 rounded-xl bg-bg2 p-3">
               {image ? (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img src={image} alt="" className="h-9 w-9 rounded-full object-cover ring-1 ring-line" />
               ) : (
-                <span className="flex h-9 w-9 items-center justify-center rounded-full bg-gradient-to-br from-pulse to-north text-xs font-semibold text-white">
+                <span className="flex h-9 w-9 items-center justify-center rounded-full bg-pulse text-xs font-semibold text-white">
                   {(form.name[0] ?? (email[0] ?? "U")).toUpperCase()}
                 </span>
               )}
@@ -200,6 +218,55 @@ export default function ProfileTab() {
           </Card>
         </div>
       </div>
+
+      <Card className="mt-5">
+        <p className="eyebrow">Application details</p>
+        <p className="mt-1.5 text-sm text-slate2">
+          Fill these once. Every apply kit uses them to pre-write the answers job forms ask for.
+        </p>
+        <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {(
+            [
+              ["phone", "Phone", "+91 98765 43210"],
+              ["linkedin", "LinkedIn URL", "linkedin.com/in/you"],
+              ["github", "GitHub URL", "github.com/you"],
+              ["portfolio", "Portfolio / website", "you.dev"],
+              ["yearsExperience", "Years of experience", "4"],
+              ["noticePeriod", "Notice period", "30 days / Immediate"],
+              ["currentSalary", "Current salary (CTC)", "₹18 LPA"],
+              ["expectedSalary", "Expected salary", "₹25 LPA / negotiable"],
+              ["workAuthorization", "Work authorization", "Indian citizen; no sponsorship needed"],
+              ["pronouns", "Pronouns (optional)", ""],
+            ] as Array<[keyof ApplyDetails, string, string]>
+          ).map(([key, label, ph]) => (
+            <div key={key}>
+              <label className={labelCls}>{label}</label>
+              <input
+                className={inputCls}
+                value={form.apply[key] as string}
+                onChange={(e) => setApply({ [key]: e.target.value } as Partial<ApplyDetails>)}
+                placeholder={ph}
+              />
+            </div>
+          ))}
+          <div>
+            <label className={labelCls}>Open to relocation</label>
+            <select
+              className={inputCls}
+              value={form.apply.relocate}
+              onChange={(e) => setApply({ relocate: e.target.value as ApplyDetails["relocate"] })}
+            >
+              <option value="yes">Yes</option>
+              <option value="depends">Depends on the role</option>
+              <option value="no">No</option>
+            </select>
+          </div>
+        </div>
+        <button onClick={save} className="btn-primary mt-5">
+          {saved ? <Check className="h-4 w-4" /> : null}
+          {saved ? "Saved" : "Save application details"}
+        </button>
+      </Card>
     </div>
   );
 }

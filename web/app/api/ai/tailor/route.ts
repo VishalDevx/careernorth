@@ -17,7 +17,8 @@ Hard rules:
 - Recruiter pitch: 2-3 sentences, under 70 words.
 
 Reply with ONLY a JSON object:
-{"resume": string, "coverLetter": string, "pitch": string, "changes": string[]}
+{"resume": string, "coverLetter": string, "pitch": string, "whyCompany": string, "changes": string[]}
+"whyCompany" answers "Why do you want to work at this company?" in 3-4 sentences, specific to what the posting says about the company.
 "changes" lists the 3-6 most important edits you made, each under 20 words.`;
 
 // Per-user throttle so one account can't burn the API key.
@@ -35,7 +36,7 @@ export async function POST(request: NextRequest) {
   if (!email) return NextResponse.json({ error: "Sign in first." }, { status: 401 });
   if (!isLlmConfigured()) {
     return NextResponse.json(
-      { error: "AI rewriting isn't enabled. Add an OPENROUTER_API_KEY, GROQ_API_KEY, OPENAI_API_KEY or ANTHROPIC_API_KEY to web/.env.local." },
+      { error: "AI rewriting isn't enabled. Add an OPENROUTER_API_KEY, GROQ_API_KEY, OPENAI_API_KEY or ANTHROPIC_API_KEY to web/.env." },
       { status: 501 },
     );
   }
@@ -78,7 +79,7 @@ export async function POST(request: NextRequest) {
 
   try {
     const text = await complete(SYSTEM, user, 3000);
-    const out = extractJson<{ resume?: string; coverLetter?: string; pitch?: string; changes?: string[] }>(text);
+    const out = extractJson<{ resume?: string; coverLetter?: string; pitch?: string; whyCompany?: string; changes?: string[] }>(text);
     if (!out?.resume || !out.coverLetter) {
       return NextResponse.json({ error: "The AI reply couldn't be read. Try again." }, { status: 502 });
     }
@@ -86,6 +87,7 @@ export async function POST(request: NextRequest) {
       resume: out.resume.trim(),
       coverLetter: out.coverLetter.trim(),
       pitch: (out.pitch ?? "").trim(),
+      whyCompany: (out.whyCompany ?? "").trim(),
       changes: Array.isArray(out.changes) ? out.changes.slice(0, 8).map(String) : [],
     });
   } catch (err) {
