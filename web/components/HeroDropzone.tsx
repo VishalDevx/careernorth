@@ -84,10 +84,17 @@ export default function HeroDropzone() {
       tabIndex={0}
       aria-label="Upload your resume"
       onKeyDown={(e) => e.key === "Enter" && openPicker()}
-      className="group relative cursor-pointer rounded-xl border border-line bg-card p-2 transition-colors hover:border-line2"
+      className="group relative cursor-pointer rounded-xl border border-ink/80 bg-card shadow-[var(--shadow-pop)] transition-transform hover:-translate-y-0.5"
     >
       <input ref={inputRef} type="file" accept=".pdf,.txt,.md" className="hidden" onChange={onSelect} />
-      <div className="rounded-lg border border-dashed border-line2 bg-bg/60 px-6 py-9 text-center transition-colors group-hover:border-pulse/50 group-hover:bg-mint/40">
+      <div className="flex items-center justify-between border-b border-line px-3.5 py-2.5 font-mono text-[10.5px] uppercase tracking-[0.1em] text-faint">
+        <span>Resume scan</span>
+        <span className="flex items-center gap-1.5">
+          <span className="h-1.5 w-1.5 rounded-full bg-sun" /> ready
+        </span>
+      </div>
+      <div className="p-2">
+      <div className="chart-grid rounded-lg border border-dashed border-line2 px-6 py-10 text-center transition-colors group-hover:border-sun group-hover:bg-mint/40">
         {busy ? (
           <div className="flex flex-col items-center gap-3 py-6">
             <Loader2 className="h-6 w-6 animate-spin text-pulse" />
@@ -95,7 +102,7 @@ export default function HeroDropzone() {
           </div>
         ) : (
           <>
-            <div className="mx-auto mb-4 flex h-11 w-11 items-center justify-center rounded-lg border border-line bg-card text-pulse">
+            <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-lg bg-ink text-sun">
               {fileName ? <FileText className="h-5 w-5" /> : <CloudUpload className="h-5 w-5" />}
             </div>
             <p className="text-[15px] font-medium text-ink">{fileName ? `Ready: ${fileName}` : "Drop your resume to get scored"}</p>
@@ -114,6 +121,7 @@ export default function HeroDropzone() {
           </>
         )}
         {error && <p className="mt-4 text-sm text-cyber">{error}</p>}
+      </div>
       </div>
       <p className="flex items-center justify-center gap-1.5 px-3 pb-1 pt-2.5 text-[12px] text-faint">
         <Lock className="h-3 w-3" />

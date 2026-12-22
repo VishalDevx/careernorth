@@ -4,7 +4,7 @@ import { useState, Suspense } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { signIn } from "next-auth/react";
-import { LogoMark } from "@/components/Logo";
+import Logo, { LogoMark } from "@/components/Logo";
 import {
   Check,
   Loader2,
@@ -223,13 +223,12 @@ function LoginForm({
       {/* Brand panel */}
       <div className="relative hidden flex-col justify-between overflow-hidden bg-north p-12 text-white lg:flex">
         <Link href="/" className="inline-flex items-center gap-2" aria-label="CareerNorth home">
-          <LogoMark size={28} tone="light" />
-          <span className="text-[17px] font-semibold tracking-[-0.02em]">CareerNorth</span>
+          <Logo size={30} tone="light" />
         </Link>
 
         <div>
-          <p className="max-w-md font-serif text-[40px] leading-[1.1] tracking-[-0.01em]">
-            Fewer, better applications. <em className="text-sun">Each one made for the job.</em>
+          <p className="max-w-md font-serif text-[40px] leading-[1.1]">
+            Fewer, better applications. <span className="text-sun">Each one made for the job.</span>
           </p>
           <ul className="mt-8 max-w-sm space-y-3 text-[14.5px] text-white/75">
             {[
@@ -257,7 +256,7 @@ function LoginForm({
             <LogoMark size={32} />
           </Link>
 
-          <h1 className="font-serif text-[34px] leading-tight tracking-[-0.01em]">
+          <h1 className="font-serif text-[34px] leading-tight">
             {authMode === "signup" && mode === "password" ? "Create your account" : "Sign in to CareerNorth"}
           </h1>
           <p className="mt-2 text-sm text-slate2">

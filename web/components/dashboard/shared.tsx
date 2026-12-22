@@ -18,7 +18,7 @@ export function Heading({
     <div className="mb-7 flex flex-wrap items-end justify-between gap-4 border-b border-line pb-5">
       <div className="min-w-0">
         <p className="eyebrow">{eyebrow}</p>
-        <h1 className="mt-1 font-serif text-[32px] font-medium leading-tight tracking-[-0.01em] text-ink">{title}</h1>
+        <h1 className="mt-1 font-serif text-[32px] font-medium leading-tight text-ink">{title}</h1>
         {sub && <p className="mt-1.5 max-w-2xl text-sm text-slate2">{sub}</p>}
       </div>
       {action}

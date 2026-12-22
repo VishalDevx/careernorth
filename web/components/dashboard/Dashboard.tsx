@@ -11,7 +11,7 @@ import {
 } from "react";
 import Link from "next/link";
 import { signOut } from "next-auth/react";
-import { LogoMark } from "@/components/Logo";
+import Logo, { LogoMark } from "@/components/Logo";
 import {
   LayoutDashboard,
   FileText,
@@ -399,16 +399,16 @@ function DashboardInner({ email, name, image }: DashboardProps) {
       ) : (
       <div className="flex min-h-screen bg-bg">
         {/* Sidebar */}
-        <aside className="sticky top-0 flex h-screen w-[64px] shrink-0 flex-col border-r border-line bg-bg2/60 py-4 sm:w-60 sm:px-3">
+        <aside className="sticky top-0 flex h-screen w-[64px] shrink-0 flex-col bg-north py-4 text-white sm:w-60 sm:px-3">
           <Link href="/" className="mb-6 flex items-center gap-2 px-2.5" title="CareerNorth home">
-            <LogoMark size={26} />
-            <span className="hidden text-[15px] font-semibold tracking-[-0.02em] sm:block">CareerNorth</span>
+            <LogoMark size={28} tone="light" className="sm:hidden" />
+            <Logo size={28} tone="light" className="hidden sm:inline-flex" />
           </Link>
 
           <nav className="flex flex-col gap-4 overflow-y-auto">
             {NAV_GROUPS.map((g) => (
               <div key={g.label}>
-                <p className="mb-1 hidden px-2.5 text-[11px] font-medium text-faint sm:block">{g.label}</p>
+                <p className="mb-1.5 hidden px-2.5 font-mono text-[10px] uppercase tracking-[0.12em] text-white/35 sm:block">{g.label}</p>
                 <div className="flex flex-col gap-px">
                   {g.tabs.map((id) => {
                     const t = TABS.find((x) => x.id === id)!;
@@ -420,14 +420,14 @@ function DashboardInner({ email, name, image }: DashboardProps) {
                         onClick={() => setTab(t.id)}
                         aria-current={active ? "page" : undefined}
                         className={`flex items-center gap-2.5 rounded-md px-2.5 py-[7px] text-[13.5px] transition-colors ${
-                          active ? "bg-card font-medium text-ink ring-1 ring-line" : "text-slate2 hover:bg-card/70 hover:text-ink"
+                          active ? "bg-white/[0.08] font-medium text-white shadow-[inset_2px_0_0_var(--color-sun)]" : "text-white/60 hover:bg-white/[0.04] hover:text-white"
                         }`}
                         title={t.label}
                       >
-                        <t.icon className={`h-4 w-4 shrink-0 ${active ? "text-pulse" : ""}`} strokeWidth={1.8} />
+                        <t.icon className={`h-4 w-4 shrink-0 ${active ? "text-sun" : ""}`} strokeWidth={1.8} />
                         <span className="hidden flex-1 text-left sm:block">{t.label}</span>
                         {count > 0 && (
-                          <span aria-hidden className="hidden font-mono text-[11px] text-faint sm:block">
+                          <span aria-hidden className="hidden font-mono text-[11px] text-white/35 sm:block">
                             {count}
                           </span>
                         )}
@@ -439,23 +439,23 @@ function DashboardInner({ email, name, image }: DashboardProps) {
             ))}
           </nav>
 
-          <div className="mt-auto border-t border-line pt-3">
+          <div className="mt-auto border-t border-white/10 pt-3">
             <div className="flex items-center gap-2.5 px-1.5">
               {image ? (
                 // eslint-disable-next-line @next/next/no-img-element
-                <img src={image} alt="" className="h-8 w-8 shrink-0 rounded-full object-cover ring-1 ring-line" />
+                <img src={image} alt="" className="h-8 w-8 shrink-0 rounded-full object-cover ring-1 ring-white/20" />
               ) : (
-                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-north text-xs font-semibold text-white">
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-sun text-xs font-semibold text-ink">
                   {(displayName[0] ?? "U").toUpperCase()}
                 </span>
               )}
               <div className="hidden min-w-0 flex-1 sm:block">
-                <p className="truncate text-[13px] font-medium text-ink">{displayName}</p>
-                <p className="truncate text-[11px] text-faint">{email}</p>
+                <p className="truncate text-[13px] font-medium text-white">{displayName}</p>
+                <p className="truncate text-[11px] text-white/45">{email}</p>
               </div>
               <button
                 onClick={() => signOut({ callbackUrl: "/" })}
-                className="hidden h-7 w-7 shrink-0 items-center justify-center rounded-md text-faint transition-colors hover:bg-card hover:text-cyber sm:flex"
+                className="hidden h-7 w-7 shrink-0 items-center justify-center rounded-md text-white/45 transition-colors hover:bg-white/10 hover:text-white sm:flex"
                 title="Sign out"
                 aria-label="Sign out"
               >
@@ -468,7 +468,7 @@ function DashboardInner({ email, name, image }: DashboardProps) {
         {/* Main */}
         <div className="min-w-0 flex-1">
           <header className="sticky top-0 z-20 flex h-12 items-center justify-between border-b border-line bg-bg/90 px-5 backdrop-blur sm:px-8">
-            <p className="text-[13px] text-faint">
+            <p className="font-mono text-[11px] uppercase tracking-[0.1em] text-faint">
               <span className="hidden sm:inline">Workspace</span>
               <span className="mx-1.5 hidden text-line2 sm:inline">/</span>
               <span className="font-medium text-ink">{TABS.find((t) => t.id === tab)?.label}</span>

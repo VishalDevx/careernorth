@@ -6,6 +6,7 @@ import Navbar from "@/components/Navbar";
 import HeroDropzone from "@/components/HeroDropzone";
 import Reveal from "@/components/Reveal";
 import Logo from "@/components/Logo";
+import Contours from "@/components/Contours";
 
 const COMPANIES = [
   "Stripe",
@@ -75,7 +76,7 @@ const STEPS: Array<{
 const FAQ = [
   {
     q: "Does CareerNorth apply to jobs for me?",
-    a: "No. You submit each application yourself, on the employer's site. LinkedIn, Naukri and most employers don't allow automated submissions, and you should see what goes out under your name. CareerNorth does everything up to that point, so applying takes a couple of minutes instead of half an hour.",
+    a: "It does everything except the final click. Autopilot finds and ranks jobs and writes a tailored resume and cover letter for each one; the autofill button fills the form on Naukri, Wellfound, Indeed or the company's own site. You check it and press Submit. Job sites ban bots that submit for you, and you should see what goes out under your name.",
   },
   {
     q: "Will it make things up on my resume?",
@@ -114,50 +115,62 @@ export default async function LandingPage() {
       <Navbar signedIn={signedIn} />
 
       {/* Hero */}
-      <section className="mx-auto grid max-w-6xl items-center gap-12 px-6 pb-20 pt-14 lg:grid-cols-[1.1fr_0.9fr] lg:pt-20">
-        <div>
-          <p className="inline-flex items-center gap-2 rounded-full border border-line bg-card px-3 py-1 text-[12.5px] text-slate2">
-            <span className="h-1.5 w-1.5 rounded-full bg-pulse" />
-            Free for job seekers · built in India
-          </p>
-          <h1 className="mt-6 font-serif text-[clamp(40px,5.6vw,64px)] font-normal leading-[1.04] tracking-[-0.02em] text-ink">
-            Find the right job, and apply <em className="text-north">with a resume made for it.</em>
-          </h1>
-          <p className="mt-6 max-w-lg text-[17px] leading-relaxed text-slate2">
-            CareerNorth scores your resume, searches job boards and company career pages, and prepares a tailored resume, cover
-            letter and form answers for every role you pick.
-          </p>
-          <div className="mt-8 flex flex-wrap items-center gap-3">
-            <Link href={signedIn ? "/app" : "/login"} className="btn-primary px-5 py-2.5">
-              {signedIn ? "Open your dashboard" : "Start for free"} <ArrowRight className="h-4 w-4" />
-            </Link>
-            <a href="#how" className="btn-ghost px-5 py-2.5">
-              See how it works
-            </a>
+      <section className="relative isolate">
+        <div className="chart-grid pointer-events-none absolute inset-0 -z-10 [mask-image:linear-gradient(to_bottom,black_40%,transparent)]" />
+        <Contours className="pointer-events-none absolute -right-40 top-[-60px] -z-10 hidden w-[760px] text-ink lg:block" />
+        <div className="mx-auto grid max-w-6xl items-center gap-12 px-6 pb-20 pt-14 lg:grid-cols-[1.15fr_0.85fr] lg:pt-24">
+          <div>
+            <p className="eyebrow flex items-center gap-2">
+              <span className="inline-block h-2 w-2 bg-sun" />
+              Free · open source · built in India
+            </p>
+            <h1 className="mt-6 font-display text-[clamp(44px,6.4vw,80px)] font-bold leading-[0.95] tracking-[-0.05em] text-ink">
+              The job hunt,
+              <br />
+              on{" "}
+              <span className="relative inline-block">
+                autopilot.
+                <svg className="absolute -bottom-2 left-0 h-3 w-full" viewBox="0 0 200 12" preserveAspectRatio="none" aria-hidden>
+                  <path d="M2 8 C40 2, 70 11, 110 6 S170 3, 198 7" stroke="#ff5a1f" strokeWidth="4" fill="none" strokeLinecap="round" />
+                </svg>
+              </span>
+            </h1>
+            <p className="mt-8 max-w-lg text-[17px] leading-relaxed text-slate2">
+              CareerNorth writes your resume from your GitHub, LinkedIn and old CV, finds matching roles across job boards and 40+
+              company career pages, and prepares every application. You check it and press Submit.
+            </p>
+            <div className="mt-8 flex flex-wrap items-center gap-3">
+              <Link href={signedIn ? "/app" : "/login"} className="btn-primary px-5 py-3 text-[15px]">
+                {signedIn ? "Open your dashboard" : "Start for free"} <ArrowRight className="h-4 w-4" />
+              </Link>
+              <a href="#how" className="btn-ghost px-5 py-3 text-[15px]">
+                See how it works
+              </a>
+            </div>
+            <dl className="mt-12 grid max-w-lg grid-cols-3 border-y border-ink/80">
+              {[
+                ["40+", "career pages"],
+                ["7", "job boards"],
+                ["1", "click to fill a form"],
+              ].map(([v, l], i) => (
+                <div key={l} className={`py-4 ${i ? "border-l border-line2 pl-4" : ""}`}>
+                  <dt className="font-mono text-[26px] font-medium leading-none tracking-[-0.03em] text-ink">{v}</dt>
+                  <dd className="mt-2 font-mono text-[10.5px] uppercase tracking-[0.08em] text-faint">{l}</dd>
+                </div>
+              ))}
+            </dl>
           </div>
-          <dl className="mt-10 grid max-w-md grid-cols-3 gap-6 border-t border-line pt-6">
-            {[
-              ["40+", "company career pages"],
-              ["7", "job boards in one search"],
-              ["0", "accounts needed to apply direct"],
-            ].map(([v, l]) => (
-              <div key={l}>
-                <dt className="font-serif text-3xl text-ink">{v}</dt>
-                <dd className="mt-1 text-[12.5px] leading-snug text-faint">{l}</dd>
-              </div>
-            ))}
-          </dl>
-        </div>
 
-        <div id="drop">
-          <HeroDropzone />
-          <ul className="mt-5 space-y-2 px-1 text-[13.5px] text-slate2">
-            {["ATS score with a list of specific fixes", "Roles ranked by how well you fit", "A tailored kit for each application"].map((t) => (
-              <li key={t} className="flex items-start gap-2.5">
-                <Check className="mt-0.5 h-4 w-4 shrink-0 text-pulse" /> {t}
-              </li>
-            ))}
-          </ul>
+          <div id="drop" className="relative">
+            <HeroDropzone />
+            <ul className="mt-5 space-y-2 px-1 text-[13.5px] text-slate2">
+              {["ATS score with a list of specific fixes", "Roles ranked by how well you fit", "A tailored kit for each application"].map((t) => (
+                <li key={t} className="flex items-start gap-2.5">
+                  <Check className="mt-0.5 h-4 w-4 shrink-0 text-pulse" /> {t}
+                </li>
+              ))}
+            </ul>
+          </div>
         </div>
       </section>
 
@@ -191,8 +204,8 @@ export default async function LandingPage() {
       <section id="how" className="scroll-mt-16 border-t border-line bg-card">
         <div className="mx-auto max-w-6xl px-6 py-20">
           <div className="max-w-2xl">
-            <p className="eyebrow">How it works</p>
-            <h2 className="mt-2 font-serif text-[clamp(30px,4vw,44px)] leading-tight tracking-[-0.01em]">
+            <p className="eyebrow">01 · How it works</p>
+            <h2 className="mt-2 font-serif text-[clamp(30px,4vw,44px)] leading-tight">
               From a resume to a sent application, without switching tabs.
             </h2>
           </div>
@@ -202,12 +215,12 @@ export default async function LandingPage() {
               <Reveal key={s.n}>
                 <div className={`grid items-center gap-10 lg:grid-cols-[0.8fr_1.2fr] ${i % 2 ? "lg:[&>*:first-child]:order-2" : ""}`}>
                   <div>
-                    <span className="flex h-8 w-8 items-center justify-center rounded-full border border-line2 font-mono text-[13px] text-slate2">
-                      {s.n}
+                    <span className="font-mono text-[13px] font-medium text-pulse">
+                      {s.n.padStart(2, "0")} <span className="text-line2">/ 04</span>
                     </span>
-                    <h3 className="mt-5 font-serif text-[28px] leading-snug">{s.title}</h3>
+                    <h3 className="mt-4 font-display text-[30px] leading-[1.1]">{s.title}</h3>
                     <p className="mt-3 text-[15px] leading-relaxed text-slate2">{s.body}</p>
-                    <ul className="mt-5 space-y-2 border-l border-line pl-4 text-[14px] text-slate2">
+                    <ul className="mt-5 space-y-2 border-l-2 border-sun pl-4 text-[14px] text-slate2">
                       {s.points.map((p) => (
                         <li key={p}>{p}</li>
                       ))}
@@ -225,7 +238,7 @@ export default async function LandingPage() {
       <section className="border-t border-line">
         <div className="mx-auto grid max-w-6xl gap-10 px-6 py-20 md:grid-cols-2">
           <div>
-            <p className="eyebrow">Straight answers</p>
+            <p className="eyebrow">02 · Straight answers</p>
             <h2 className="mt-2 font-serif text-[clamp(28px,3.6vw,40px)] leading-tight">What CareerNorth does, and what it won&apos;t.</h2>
             <p className="mt-4 max-w-md text-[15px] leading-relaxed text-slate2">
               Tools that promise to blast your resume to hundreds of jobs get you filtered as spam. This one helps you send fewer,
@@ -236,7 +249,7 @@ export default async function LandingPage() {
             <div className="bg-card p-6">
               <p className="text-sm font-medium text-ink">It does</p>
               <ul className="mt-4 space-y-3 text-[14px] text-slate2">
-                {["Score and fix your resume", "Find roles that match your stack", "Tailor the resume for each role", "Pre-fill form answers", "Track every application"].map((t) => (
+                {["Build your resume from GitHub and LinkedIn", "Find and rank roles on autopilot", "Tailor the resume for each role", "Fill application forms in one click", "Track every application"].map((t) => (
                   <li key={t} className="flex gap-2.5">
                     <Check className="mt-0.5 h-4 w-4 shrink-0 text-pulse" /> {t}
                   </li>
@@ -246,7 +259,7 @@ export default async function LandingPage() {
             <div className="bg-card p-6">
               <p className="text-sm font-medium text-ink">It won&apos;t</p>
               <ul className="mt-4 space-y-3 text-[14px] text-slate2">
-                {["Submit applications behind your back", "Invent experience or numbers", "Sell or share your data", "Ask for a credit card"].map((t) => (
+                {["Press Submit behind your back", "Ask for your job-site passwords", "Invent experience or numbers", "Sell or share your data"].map((t) => (
                   <li key={t} className="flex gap-2.5">
                     <Minus className="mt-0.5 h-4 w-4 shrink-0 text-faint" /> {t}
                   </li>
@@ -278,14 +291,15 @@ export default async function LandingPage() {
       {/* CTA */}
       <section className="border-t border-line">
         <div className="mx-auto max-w-6xl px-6 py-20">
-          <div className="flex flex-col items-start justify-between gap-8 rounded-xl bg-north px-8 py-12 text-white md:flex-row md:items-center md:px-12">
+          <div className="relative flex flex-col items-start justify-between gap-8 overflow-hidden rounded-xl bg-north px-8 py-14 text-white md:flex-row md:items-center md:px-12">
+            <Contours className="pointer-events-none absolute -right-24 -top-48 w-[560px] text-white/60" rings={10} accentRing={3} />
             <div>
-              <h2 className="font-serif text-[clamp(28px,3.6vw,40px)] leading-tight">Your next application, done properly.</h2>
-              <p className="mt-2 text-[15px] text-white/70">Upload a resume and see your first matches in about a minute.</p>
+              <h2 className="relative font-display text-[clamp(30px,4vw,46px)] leading-[1.05]">Point your job search north.</h2>
+              <p className="relative mt-3 text-[15px] text-white/65">Connect your GitHub and see your first matches in about a minute.</p>
             </div>
             <Link
               href={signedIn ? "/app" : "/login"}
-              className="inline-flex shrink-0 items-center gap-2 rounded-lg bg-white px-5 py-3 text-sm font-medium text-north transition-colors hover:bg-bg"
+              className="btn-primary relative shrink-0 px-5 py-3"
             >
               {signedIn ? "Open your dashboard" : "Start for free"} <ArrowRight className="h-4 w-4" />
             </Link>
@@ -295,7 +309,7 @@ export default async function LandingPage() {
 
       <footer className="border-t border-line">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-6 py-8 text-[13px] text-faint">
-          <Logo size={22} />
+          <Logo size={24} />
           <p>Resume scoring, job search and application tracking.</p>
           <p>© {new Date().getFullYear()} CareerNorth</p>
         </div>

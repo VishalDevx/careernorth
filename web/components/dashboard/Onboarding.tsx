@@ -4,7 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { signOut } from "next-auth/react";
 import { ArrowRight, ArrowLeft, Check, LogOut } from "lucide-react";
-import { LogoMark } from "@/components/Logo";
+import Logo, { LogoMark } from "@/components/Logo";
 import { useDashboard } from "./Dashboard";
 import AutoBuild from "./AutoBuild";
 import type { UserProfile } from "@/lib/user-store";
@@ -64,8 +64,8 @@ export default function Onboarding() {
         {/* Progress */}
         <div className="mb-8 flex items-center justify-between">
           <Link href="/" className="flex items-center gap-2">
-            <LogoMark size={28} />
-            <span className="hidden text-[16px] font-semibold tracking-[-0.02em] sm:block">CareerNorth</span>
+            <LogoMark size={28} className="sm:hidden" />
+            <Logo size={28} className="hidden sm:inline-flex" />
           </Link>
           <div className="flex items-center gap-2">
             {STEPS.map((s, i) => (
@@ -87,7 +87,7 @@ export default function Onboarding() {
           {step === 0 && (
             <div>
               <p className="eyebrow">Let's set you up</p>
-              <h1 className="mt-1 font-serif text-[32px] leading-tight tracking-[-0.01em]">
+              <h1 className="mt-1 font-serif text-[32px] leading-tight">
                 Build everything for me
               </h1>
               <p className="mt-2 text-sm text-slate2">
@@ -106,7 +106,7 @@ export default function Onboarding() {
           {step === 1 && (
             <div>
               <p className="eyebrow">About you</p>
-              <h1 className="mt-1 font-serif text-[32px] leading-tight tracking-[-0.01em]">
+              <h1 className="mt-1 font-serif text-[32px] leading-tight">
                 Welcome to CareerNorth
               </h1>
               <p className="mt-2 text-sm text-slate2">
@@ -139,7 +139,7 @@ export default function Onboarding() {
           {step === 2 && (
             <div>
               <p className="eyebrow">What are you hunting for</p>
-              <h1 className="mt-1 font-serif text-[32px] leading-tight tracking-[-0.01em]">Target role</h1>
+              <h1 className="mt-1 font-serif text-[32px] leading-tight">Target role</h1>
               <div className="mt-6 space-y-4">
                 <div>
                   <label className={labelCls}>Role you want next</label>
@@ -185,7 +185,7 @@ export default function Onboarding() {
           {step === 3 && (
             <div>
               <p className="eyebrow">Preferences</p>
-              <h1 className="mt-1 font-serif text-[32px] leading-tight tracking-[-0.01em]">Work mode & platforms</h1>
+              <h1 className="mt-1 font-serif text-[32px] leading-tight">Work mode & platforms</h1>
               <div className="mt-6 space-y-6">
                 <div>
                   <label className={labelCls}>Work mode</label>

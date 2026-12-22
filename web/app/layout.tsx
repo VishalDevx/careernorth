@@ -2,8 +2,7 @@ import type { Metadata } from "next";
 // Fonts ship with the app (no build-time download from Google Fonts).
 import { GeistSans } from "geist/font/sans";
 import { GeistMono } from "geist/font/mono";
-import "@fontsource-variable/newsreader/wght.css";
-import "@fontsource-variable/newsreader/wght-italic.css";
+import "@fontsource-variable/bricolage-grotesque/index.css";
 import "./globals.css";
 import Providers from "./Providers";
 

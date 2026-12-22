@@ -1,7 +1,7 @@
 {
   "name": "careernorth",
   "version": "0.1.0",
-  "description": "CareerNorth — ATS resume scoring, job fit analysis, and tailored applications. Your north star for the job hunt.",
+  "description": "CareerNorth \u2014 ATS resume scoring, job fit analysis, and tailored applications. Your north star for the job hunt.",
   "type": "module",
   "bin": {
     "careernorth": "./dist/cli.js",
@@ -9,6 +9,8 @@
   },
   "scripts": {
     "dev": "tsx src/cli.ts",
+    "web": "npm --prefix web run dev",
+    "web:build": "npm --prefix web run build",
     "build": "tsc -p tsconfig.json",
     "start": "node dist/cli.js",
     "test": "vitest run",

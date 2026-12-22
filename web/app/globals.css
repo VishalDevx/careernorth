@@ -1,40 +1,43 @@
 @import "tailwindcss";
 
 /*
- * CareerNorth design system
- * Warm paper, ink type, one deep-green accent. Flat surfaces with 1px rules,
- * no gradients or glows. A serif for editorial headlines, a grotesk for UI,
- * tabular mono for numbers.
+ * CareerNorth design system: "field instruments"
+ * Cool paper, near-black ink and one signal orange (the colour of aviation
+ * charts and trail markers). A characterful grotesque for display type,
+ * monospaced readouts for labels and numbers, hairline rules, square-ish
+ * corners. Decoration comes from contour lines, never gradients or glows.
  */
 @theme {
-  --font-serif: "Newsreader Variable", Georgia, serif;
-  --font-display: var(--font-geist-sans), system-ui, sans-serif;
+  --font-serif: "Bricolage Grotesque Variable", var(--font-geist-sans), system-ui, sans-serif;
+  --font-display: "Bricolage Grotesque Variable", var(--font-geist-sans), system-ui, sans-serif;
   --font-sans: var(--font-geist-sans), system-ui, sans-serif;
   --font-mono: var(--font-geist-mono), ui-monospace, monospace;
 
-  /* accent: a deep "compass" green */
-  --color-north: #17503b;
-  --color-pulse: #1f6b4f;
-  --color-mint: #e6f0ea;
-  /* secondary highlight, used sparingly */
-  --color-sun: #e8b44c;
-  --color-cyber: #b42318;
+  /* north: deep ink used for dark surfaces */
+  --color-north: #16161a;
+  /* pulse: signal orange, darkened enough for small text on white (4.9:1) */
+  --color-pulse: #cc3d08;
+  --color-mint: #ffeee6;
+  /* sun: the full-strength signal colour for fills and marks */
+  --color-sun: #ff5a1f;
+  --color-cyber: #c0262d;
 
-  --color-bg: #f8f6f1;
-  --color-bg2: #f0ede5;
+  --color-bg: #f3f3f0;
+  --color-bg2: #e9e9e4;
   --color-card: #ffffff;
-  --color-line: #e5e1d8;
-  --color-line2: #d3cec2;
-  --color-ink: #1a1a17;
-  --color-slate2: #57534a;
-  --color-faint: #8f897c;
+  --color-line: #deded7;
+  --color-line2: #c9c9c0;
+  --color-ink: #111110;
+  --color-slate2: #4f4f49;
+  --color-faint: #85857c;
 
-  --shadow-card: 0 1px 0 rgba(26, 26, 23, 0.03);
-  --shadow-pop: 0 1px 2px rgba(26, 26, 23, 0.06), 0 12px 32px -8px rgba(26, 26, 23, 0.18);
+  --shadow-card: 0 1px 0 rgba(17, 17, 16, 0.04);
+  --shadow-pop: 0 1px 0 rgba(17, 17, 16, 0.08), 0 18px 40px -18px rgba(17, 17, 16, 0.35);
 
-  --radius-xl: 0.625rem;
-  --radius-2xl: 0.75rem;
-  --radius-3xl: 0.875rem;
+  --radius-lg: 0.375rem;
+  --radius-xl: 0.5rem;
+  --radius-2xl: 0.625rem;
+  --radius-3xl: 0.75rem;
 }
 
 @layer base {
@@ -48,8 +51,15 @@
     -webkit-font-smoothing: antialiased;
     font-feature-settings: "ss01", "cv11";
   }
+  .font-serif,
+  .font-display {
+    font-family: var(--font-serif);
+    font-optical-sizing: auto;
+    font-weight: 600;
+    letter-spacing: -0.035em;
+  }
   ::selection {
-    background: rgba(31, 107, 79, 0.18);
+    background: rgba(255, 90, 31, 0.28);
   }
   :focus-visible {
     outline: 2px solid var(--color-pulse);
@@ -79,25 +89,35 @@
 }
 
 @utility dot-grid {
-  background-image: radial-gradient(rgba(26, 26, 23, 0.08) 1px, transparent 1px);
+  background-image: radial-gradient(rgba(17, 17, 16, 0.1) 1px, transparent 1px);
   background-size: 20px 20px;
+}
+
+/* Chart-paper grid used behind the hero and on dark panels. */
+@utility chart-grid {
+  background-image:
+    linear-gradient(rgba(17, 17, 16, 0.05) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(17, 17, 16, 0.05) 1px, transparent 1px);
+  background-size: 32px 32px;
 }
 
 @utility gradient-border {
   border: 1px solid var(--color-line);
 }
 
-/* Small section label above headings. */
+/* Small section label above headings: a monospaced instrument readout. */
 @utility eyebrow {
-  font-size: 12px;
+  font-family: var(--font-mono);
+  font-size: 11px;
   font-weight: 500;
-  letter-spacing: 0.01em;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
   color: var(--color-faint);
 }
 
 /* Marker-pen highlight for headline words. */
 @utility mark-sun {
-  background: linear-gradient(transparent 62%, rgba(232, 180, 76, 0.45) 62%, rgba(232, 180, 76, 0.45) 92%, transparent 92%);
+  background: linear-gradient(transparent 62%, rgba(255, 90, 31, 0.32) 62%, rgba(255, 90, 31, 0.32) 92%, transparent 92%);
   padding: 0 0.08em;
 }
 
@@ -139,16 +159,20 @@
   align-items: center;
   justify-content: center;
   gap: 0.5rem;
-  border-radius: 0.5rem;
-  background: var(--color-ink);
+  border-radius: 0.375rem;
+  background: var(--color-sun);
   padding: 0.5625rem 1rem;
   font-size: 0.875rem;
-  font-weight: 500;
-  color: #ffffff;
-  transition: background-color 0.15s ease;
+  font-weight: 600;
+  color: var(--color-ink);
+  box-shadow: inset 0 -2px 0 rgba(17, 17, 16, 0.18);
+  transition: background-color 0.15s ease, transform 0.15s ease;
 }
 .btn-primary:hover:not(:disabled) {
-  background: #34342f;
+  background: #ff6d38;
+}
+.btn-primary:active:not(:disabled) {
+  transform: translateY(1px);
 }
 
 @utility btn-accent {
@@ -156,8 +180,8 @@
   align-items: center;
   justify-content: center;
   gap: 0.5rem;
-  border-radius: 0.5rem;
-  background: var(--color-pulse);
+  border-radius: 0.375rem;
+  background: var(--color-ink);
   padding: 0.5625rem 1rem;
   font-size: 0.875rem;
   font-weight: 500;
@@ -165,7 +189,7 @@
   transition: background-color 0.15s ease;
 }
 .btn-accent:hover:not(:disabled) {
-  background: var(--color-north);
+  background: #2a2a2e;
 }
 
 @utility btn-ghost {
@@ -173,7 +197,7 @@
   align-items: center;
   justify-content: center;
   gap: 0.5rem;
-  border-radius: 0.5rem;
+  border-radius: 0.375rem;
   border: 1px solid var(--color-line2);
   background: var(--color-card);
   padding: 0.4375rem 0.8125rem;
@@ -183,5 +207,5 @@
 }
 .btn-ghost:hover:not(:disabled) {
   background: var(--color-bg);
-  border-color: #c4beb0;
+  border-color: var(--color-ink);
 }

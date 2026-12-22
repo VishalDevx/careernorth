@@ -56,7 +56,8 @@ export function scoreResume(
     else contactNotes.push(`Missing ${label}.`);
   }
 
-  // --- Sections (15) ---
+  // --- Sections (10) ---
+  // Categories must add up to 100: contact 10, sections 10, keywords 30, five others 10 each.
   const sectionNotes: string[] = [];
   let sectionEarned = 0;
   const present = new Set(resume.sections.map((s) => s.kind));
@@ -67,7 +68,7 @@ export function scoreResume(
     ["skills", "Skills / Technologies"],
   ];
   SECTION_KIND_CHECKS.forEach(([kind, display]) => {
-    if (present.has(kind)) sectionEarned += 3.75;
+    if (present.has(kind)) sectionEarned += 2.5;
     else sectionNotes.push(`Missing "${display}" section.`);
   });
 
@@ -171,7 +172,7 @@ export function scoreResume(
 
   const breakdown: AtsScoreBreakdown = {
     contact: { earned: contactEarned, max: 10, notes: contactNotes },
-    sections: { earned: sectionEarned, max: 15, notes: sectionNotes },
+    sections: { earned: sectionEarned, max: 10, notes: sectionNotes },
     keywords: { earned: keywordEarned, max: 30, notes: keywordNotes },
     actionVerbs: { earned: verbEarned, max: 10, notes: verbNotes },
     quantification: { earned: quantEarned, max: 10, notes: quantNotes },

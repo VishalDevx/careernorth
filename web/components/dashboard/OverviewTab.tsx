@@ -175,7 +175,7 @@ export default function OverviewTab({ onNavigate }: { onNavigate: (t: Tab) => vo
               <div className="mt-3 grid grid-cols-3 gap-3 text-center">
                 {[
                   ["Applied", statusCounts.applied, "#1a1a17"],
-                  ["Interviews", statusCounts.interview, "#1f6b4f"],
+                  ["Interviews", statusCounts.interview, "#cc3d08"],
                   ["Offers", statusCounts.offer, "#c98a12"],
                 ].map(([label, n, color]) => (
                   <div key={label as string} className="rounded-xl bg-bg2 py-3">
