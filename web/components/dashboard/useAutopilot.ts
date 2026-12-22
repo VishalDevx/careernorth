@@ -126,7 +126,7 @@ export function useAutopilot(deps: Deps): AutopilotState {
   });
   const [running, setRunning] = useState(false);
   const [step, setStep] = useState("");
-  const [aiEnabled, setAiEnabled] = useState(false);
+  const [aiEnabled, setAiEnabled] = useState<boolean | null>(null);
   const runningRef = useRef(false);
   const depsRef = useRef(deps);
   depsRef.current = deps;
@@ -208,7 +208,7 @@ export function useAutopilot(deps: Deps): AutopilotState {
         const base = buildApplyKit(parsed, j);
         let kit = { resume: base.resumeText, coverLetter: base.coverLetter, pitch: base.pitch };
         let usedAi = false;
-        if (settings.useAi && aiEnabled) {
+        if (settings.useAi && aiEnabled === true) {
           try {
             kit = await aiKit(parsed.text, j);
             usedAi = true;
@@ -255,7 +255,8 @@ export function useAutopilot(deps: Deps): AutopilotState {
 
   // Automatic runs: on load and every 10 minutes while the dashboard is open.
   useEffect(() => {
-    if (!settings.enabled || !deps.ready || !deps.profile.onboarded || blocker) return;
+    // Wait for the AI check so the first automatic run uses it when available.
+    if (!settings.enabled || !deps.ready || !deps.profile.onboarded || blocker || aiEnabled === null) return;
     const tick = () => {
       const due = (lastRun?.at ?? 0) + settings.everyHours * 3_600_000;
       if (Date.now() >= due) void run();
@@ -266,7 +267,7 @@ export function useAutopilot(deps: Deps): AutopilotState {
       clearTimeout(first);
       clearInterval(id);
     };
-  }, [settings.enabled, settings.everyHours, deps.ready, deps.profile.onboarded, blocker, lastRun, run]);
+  }, [settings.enabled, settings.everyHours, deps.ready, deps.profile.onboarded, blocker, lastRun, run, aiEnabled]);
 
   return { settings, setSettings, running, step, lastRun, nextRunAt, blocker, run };
 }

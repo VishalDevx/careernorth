@@ -5,6 +5,12 @@ Your north star for the job hunt: ATS resume scoring, job-fit analysis, job sear
 - **Web app**: drag-and-drop UI with ATS score, job search, fit ranking, a guided apply pipeline and an application tracker
 - **CLI**: the same engine from the terminal
 
+### Hands-off mode
+
+- **Build my resume**: give your GitHub username, an old resume and/or your LinkedIn PDF (Profile → Resources → Save to PDF). CareerNorth writes one ATS-friendly master resume from them (top repos become your PROJECTS section) and fills in your profile. Nothing is invented.
+- **Autopilot**: every few hours while the dashboard is open, it searches every board for your target role, ranks the results against your resume, writes a tailored resume and cover letter for the best fits (AI when a key is set) and lines them up in your tracker, ready to submit.
+- **One-click autofill**: drag the *CareerNorth Autofill* button from Profile to your bookmarks bar. On any application form (Naukri, Wellfound, Indeed, LinkedIn Easy Apply, Greenhouse, Lever, Ashby, Workday) one click fills the empty fields with your details and that job's cover letter. You sign in to those sites yourself; CareerNorth never stores passwords and never presses Submit.
+
 ### Apply without leaving the app
 
 1. **Find**: one search covers job boards (Remotive, RemoteOK, Himalayas, Jobicy, Arbeitnow, LinkedIn beta) **and the career pages of ~40 companies** (Greenhouse, Lever and Ashby boards: Stripe, GitLab, Groww, Zeta, OpenAI, Notion…). Location-aware ("India" matches Bengaluru, Pune, Gurugram…).
@@ -39,7 +45,8 @@ Turn on more as you need it (all in `web/.env`):
 | Production auth | `AUTH_SECRET` | **Required in production.** `openssl rand -base64 32`. Dev uses a built-in insecure secret. |
 | Accounts + sync across devices | `DATABASE_URL` | Any Postgres (Neon, Supabase, RDS). Then `npm run prisma:push`. Enables username/password sign-up, workspace sync and server-side history. |
 | Social sign-in | `AUTH_GOOGLE_*`, `AUTH_GITHUB_*`, `AUTH_LINKEDIN_*` | Buttons only appear for providers you configure. |
-| AI rewrite | one of `OPENROUTER_API_KEY`, `GROQ_API_KEY`, `OPENAI_API_KEY`, `ANTHROPIC_API_KEY` | Adds an **AI rewrite** button to the apply kit. It rephrases and reorders; it is instructed never to invent experience. |
+| GitHub import | `GITHUB_TOKEN` (optional) | Raises the GitHub API limit for **Build my resume** from 60 to 5,000 requests/hour. |
+| AI rewrite | one of `ANTHROPIC_API_KEY` (default model `claude-opus-5-5`, tried first), `OPENROUTER_API_KEY`, `GROQ_API_KEY`, `OPENAI_API_KEY` | Adds an **AI rewrite** button to the apply kit. It rephrases and reorders; it is instructed never to invent experience. |
 
 ### What you can do
 

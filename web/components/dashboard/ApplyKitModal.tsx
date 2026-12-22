@@ -177,7 +177,7 @@ export default function ApplyKitModal({
   function openApplication() {
     if (!applyUrl) return;
     // Hand this job's cover letter and answers to the CareerNorth Autofill bookmark.
-    navigator.clipboard?.writeText(kitAutofillPayload(coverLetter, answers)).catch(() => {});
+    navigator.clipboard?.writeText(kitAutofillPayload(coverLetter, answers, job.company ?? "")).catch(() => {});
     window.open(applyUrl, "_blank", "noopener,noreferrer");
     setOpened(true);
     // Keep a copy of exactly what was sent.

@@ -90,10 +90,12 @@ export function profileAutofillData(profile: UserProfile, email: string, parsed:
 }
 
 /** Job-specific values from an apply kit, for the clipboard hand-off. */
-export function kitAutofillPayload(coverLetter: string, answers: Answer[]): string {
+export function kitAutofillPayload(coverLetter: string, answers: Answer[], company = ""): string {
   const get = (id: string) => answers.find((x) => x.id === id)?.answer ?? "";
   return JSON.stringify({
     __careernorth: 1,
+    at: Date.now(),
+    company,
     coverLetter,
     whyCompany: get("why-company"),
     aboutMe: get("why-you"),
@@ -117,7 +119,11 @@ async function (base) {
       var clip = await navigator.clipboard.readText();
       if (clip && clip.indexOf('"__careernorth"') !== -1) {
         var k = JSON.parse(clip);
-        Object.keys(k).forEach(function (key) { if (k[key]) d[key] = k[key]; });
+        // Only use a kit copied in the last 2 hours, so an old cover letter never lands on another job.
+        if (k.at && Date.now() - k.at < 7200000) {
+          ["coverLetter", "whyCompany", "aboutMe", "note", "expectedSalary", "notice", "workAuth"].forEach(function (key) { if (k[key]) d[key] = k[key]; });
+          d.__kitFor = k.company || "this job";
+        }
       }
     }
   } catch (e) {}
@@ -233,6 +239,7 @@ async function (base) {
   box.textContent = "CareerNorth filled " + filled + " field" + (filled === 1 ? "" : "s") + " (outlined in green)." +
     (skipped ? " " + skipped + " need your input." : "") +
     (filled === 0 && frames ? " This form may be inside a frame: open the form on its own page and click again." : "") +
+    (d.__kitFor ? " Used the cover letter and answers for " + d.__kitFor + "." : "") +
     " Attach your resume PDF, check everything, then press Submit yourself.";
   document.body.appendChild(box);
   setTimeout(function () { box.remove(); }, 9000);
