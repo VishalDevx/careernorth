@@ -43,6 +43,7 @@ import PrepTab from "./PrepTab";
 import ProfileTab from "./ProfileTab";
 import HistoryTab from "./HistoryTab";
 import Onboarding from "./Onboarding";
+import { useAutopilot, type AutopilotState } from "./useAutopilot";
 
 interface DashboardCtxValue {
   email: string;
@@ -69,6 +70,7 @@ interface DashboardCtxValue {
   resetWorkspace: () => void;
   syncState: SyncState;
   setActiveTabTo: (t: Tab) => void;
+  autopilot: AutopilotState;
 }
 
 export type SyncState = "local" | "loading" | "saving" | "synced" | "error";
@@ -339,6 +341,17 @@ function DashboardInner({ email, name, image }: DashboardProps) {
 
   const trackerFor = (jobId: string) => tracker.find((t) => t.jobId === jobId);
 
+  const autopilot = useAutopilot({
+    email,
+    profile,
+    parsed,
+    rawJobs,
+    tracker,
+    ready: loaded,
+    addJobs,
+    upsertTracker,
+  });
+
   function resetWorkspace() {
     store.clearUserData(email);
     setProfile(store.DEFAULT_PROFILE);
@@ -374,6 +387,7 @@ function DashboardInner({ email, name, image }: DashboardProps) {
     resetWorkspace,
     syncState,
     setActiveTabTo: setTab,
+    autopilot,
   };
 
   const displayName = profile.name || name || "there";

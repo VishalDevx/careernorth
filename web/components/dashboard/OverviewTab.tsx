@@ -11,6 +11,7 @@ import {
   Sparkles,
 } from "lucide-react";
 import { useDashboard } from "./Dashboard";
+import AutopilotCard from "./AutopilotCard";
 import ScoreRing from "./ScoreRing";
 import { Heading, Card, EmptyState, VerdictBadge } from "./shared";
 import type { Tab } from "./types";
@@ -59,6 +60,8 @@ export default function OverviewTab({ onNavigate }: { onNavigate: (t: Tab) => vo
             : "Complete your profile to get role-matched insights."
         }
       />
+
+      <AutopilotCard />
 
       {/* Stats row */}
       <div className="grid gap-4 sm:grid-cols-3">

@@ -14,6 +14,7 @@ import {
   ArrowRight,
 } from "lucide-react";
 import { useDashboard } from "./Dashboard";
+import AutopilotCard from "./AutopilotCard";
 import { Heading, EmptyState, Card, VerdictBadge } from "./shared";
 import ApplyKitModal from "./ApplyKitModal";
 import { buildApplyKit } from "@/lib/kit";
@@ -139,6 +140,8 @@ export default function PipelineTab({ onNavigate }: { onNavigate: (t: Tab) => vo
         title="Today's applications"
         sub="Pick a daily target. CareerNorth takes your best-fit jobs, checks keywords and prepares a tailored kit for each one."
       />
+
+      <AutopilotCard />
 
       {/* Daily goal */}
       <div className="mt-6 grid gap-4 md:grid-cols-3">
