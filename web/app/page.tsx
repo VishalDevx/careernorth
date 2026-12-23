@@ -7,6 +7,8 @@ import HeroDropzone from "@/components/HeroDropzone";
 import Reveal from "@/components/Reveal";
 import Logo from "@/components/Logo";
 import Contours from "@/components/Contours";
+import Terrain3D from "@/components/Terrain3D";
+import { AutopilotRoute, CountUp, Tilt } from "@/components/Motion";
 
 const COMPANIES = [
   "Stripe",
@@ -94,7 +96,8 @@ const FAQ = [
 
 function Screenshot({ src, alt, priority = false }: { src: string; alt: string; priority?: boolean }) {
   return (
-    <div className="overflow-hidden rounded-xl border border-line2 bg-card shadow-[var(--shadow-pop)]">
+    <Tilt>
+    <div className="overflow-hidden rounded-xl border border-ink/80 bg-card shadow-[8px_8px_0_0_rgba(17,17,16,0.9)]">
       <div className="flex h-8 items-center gap-1.5 border-b border-line bg-bg2/70 px-3">
         <span className="h-2.5 w-2.5 rounded-full bg-line2" />
         <span className="h-2.5 w-2.5 rounded-full bg-line2" />
@@ -103,99 +106,174 @@ function Screenshot({ src, alt, priority = false }: { src: string; alt: string; 
       </div>
       <Image src={src} alt={alt} width={1440} height={900} priority={priority} className="block h-auto w-full" />
     </div>
+    </Tilt>
   );
 }
 
 export default async function LandingPage() {
   const session = await auth();
   const signedIn = Boolean(session?.user);
+  const cta = signedIn ? "/app" : "/signup";
 
   return (
     <main className="overflow-x-clip">
-      <Navbar signedIn={signedIn} />
+      <Navbar signedIn={signedIn} userName={session?.user?.name} />
 
       {/* Hero */}
-      <section className="relative isolate">
-        <div className="chart-grid pointer-events-none absolute inset-0 -z-10 [mask-image:linear-gradient(to_bottom,black_40%,transparent)]" />
-        <Contours className="pointer-events-none absolute -right-40 top-[-60px] -z-10 hidden w-[760px] text-ink lg:block" />
-        <div className="mx-auto grid max-w-6xl items-center gap-12 px-6 pb-20 pt-14 lg:grid-cols-[1.15fr_0.85fr] lg:pt-24">
+      <section className="relative isolate -mt-16 overflow-hidden pt-16">
+        <div className="chart-grid pointer-events-none absolute inset-0 -z-20 [mask-image:radial-gradient(ellipse_at_70%_40%,black_30%,transparent_75%)]" />
+        <Contours className="pointer-events-none absolute -right-48 top-0 -z-20 hidden w-[820px] text-ink opacity-40 lg:block" />
+        <Terrain3D className="pointer-events-none absolute right-[-6%] top-16 -z-10 hidden h-[700px] w-[58%] [mask-image:linear-gradient(to_right,transparent,black_18%)] lg:block" />
+
+        <div className="mx-auto grid min-h-[calc(100svh-4rem)] max-w-6xl items-center gap-12 px-6 pb-16 pt-10 lg:grid-cols-[1.05fr_0.95fr]">
           <div>
-            <p className="eyebrow flex items-center gap-2">
-              <span className="inline-block h-2 w-2 bg-sun" />
-              Free · open source · built in India
+            <p className="eyebrow fade-up flex items-center gap-2" style={{ ["--d" as string]: "0ms" }}>
+              <span className="relative flex h-2 w-2">
+                <span className="ping-dot absolute inline-flex h-full w-full rounded-full bg-sun" />
+                <span className="relative inline-flex h-2 w-2 rounded-full bg-sun" />
+              </span>
+              Live · 7 job boards + 40 career pages
             </p>
-            <h1 className="mt-6 font-display text-[clamp(44px,6.4vw,80px)] font-bold leading-[0.95] tracking-[-0.05em] text-ink">
-              The job hunt,
+            <h1 className="mt-6 font-display text-[clamp(48px,7vw,92px)] font-bold leading-[0.92] tracking-[-0.055em] text-ink">
+              {["The", "job", "hunt,"].map((w, i) => (
+                <span key={w} className="rise mr-[0.22em]" style={{ ["--d" as string]: `${120 + i * 90}ms` }}>
+                  {w}
+                </span>
+              ))}
               <br />
-              on{" "}
-              <span className="relative inline-block">
+              <span className="rise mr-[0.22em]" style={{ ["--d" as string]: "420ms" }}>
+                on
+              </span>
+              <span className="rise relative" style={{ ["--d" as string]: "510ms" }}>
                 autopilot.
-                <svg className="absolute -bottom-2 left-0 h-3 w-full" viewBox="0 0 200 12" preserveAspectRatio="none" aria-hidden>
-                  <path d="M2 8 C40 2, 70 11, 110 6 S170 3, 198 7" stroke="#ff5a1f" strokeWidth="4" fill="none" strokeLinecap="round" />
+                <svg className="absolute -bottom-3 left-0 h-4 w-full overflow-visible" viewBox="0 0 200 14" preserveAspectRatio="none" aria-hidden>
+                  <path
+                    d="M2 9 C40 2, 70 13, 110 7 S170 3, 198 8"
+                    pathLength={1}
+                    className="draw"
+                    style={{ ["--d" as string]: "1100ms" }}
+                    stroke="#ff5a1f"
+                    strokeWidth="5"
+                    fill="none"
+                    strokeLinecap="round"
+                  />
                 </svg>
               </span>
             </h1>
-            <p className="mt-8 max-w-lg text-[17px] leading-relaxed text-slate2">
-              CareerNorth writes your resume from your GitHub, LinkedIn and old CV, finds matching roles across job boards and 40+
-              company career pages, and prepares every application. You check it and press Submit.
+            <p className="fade-up mt-9 max-w-[520px] text-[17.5px] leading-relaxed text-slate2" style={{ ["--d" as string]: "800ms" }}>
+              CareerNorth writes your resume from your GitHub, LinkedIn and old CV, scouts matching roles, and prepares every
+              application. You check it and press Submit.
             </p>
-            <div className="mt-8 flex flex-wrap items-center gap-3">
-              <Link href={signedIn ? "/app" : "/login"} className="btn-primary px-5 py-3 text-[15px]">
-                {signedIn ? "Open your dashboard" : "Start for free"} <ArrowRight className="h-4 w-4" />
+            <div className="fade-up mt-9 flex flex-wrap items-center gap-3" style={{ ["--d" as string]: "950ms" }}>
+              <Link href={cta} className="btn-primary group px-6 py-3.5 text-[15px]">
+                {signedIn ? "Open your dashboard" : "Create your free account"}
+                <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
               </Link>
-              <a href="#how" className="btn-ghost px-5 py-3 text-[15px]">
-                See how it works
-              </a>
+              {signedIn ? (
+                <a href="#how" className="btn-ghost px-6 py-3.5 text-[15px]">
+                  See how it works
+                </a>
+              ) : (
+                <Link href="/login" className="btn-ghost px-6 py-3.5 text-[15px]">
+                  Log in
+                </Link>
+              )}
             </div>
-            <dl className="mt-12 grid max-w-lg grid-cols-3 border-y border-ink/80">
-              {[
-                ["40+", "career pages"],
-                ["7", "job boards"],
-                ["1", "click to fill a form"],
-              ].map(([v, l], i) => (
+            <dl className="fade-up mt-12 grid max-w-lg grid-cols-3 border-y border-ink/80" style={{ ["--d" as string]: "1100ms" }}>
+              {(
+                [
+                  [40, "+", "career pages"],
+                  [7, "", "job boards"],
+                  [1, "", "click to fill a form"],
+                ] as const
+              ).map(([v, suf, l], i) => (
                 <div key={l} className={`py-4 ${i ? "border-l border-line2 pl-4" : ""}`}>
-                  <dt className="font-mono text-[26px] font-medium leading-none tracking-[-0.03em] text-ink">{v}</dt>
+                  <dt className="font-mono text-[28px] font-medium leading-none tracking-[-0.03em] text-ink">
+                    <CountUp to={v} suffix={suf} />
+                  </dt>
                   <dd className="mt-2 font-mono text-[10.5px] uppercase tracking-[0.08em] text-faint">{l}</dd>
                 </div>
               ))}
             </dl>
           </div>
 
-          <div id="drop" className="relative">
-            <HeroDropzone />
-            <ul className="mt-5 space-y-2 px-1 text-[13.5px] text-slate2">
-              {["ATS score with a list of specific fixes", "Roles ranked by how well you fit", "A tailored kit for each application"].map((t) => (
-                <li key={t} className="flex items-start gap-2.5">
-                  <Check className="mt-0.5 h-4 w-4 shrink-0 text-pulse" /> {t}
-                </li>
-              ))}
-            </ul>
+          {/* Readouts floating over the 3D terrain */}
+          <div className="relative hidden h-[560px] lg:block" aria-hidden>
+            <div className="fade-up absolute left-0 top-16 rounded-lg border border-ink/80 bg-card/90 px-3.5 py-2.5 shadow-[4px_4px_0_0_var(--color-ink)] backdrop-blur" style={{ ["--d" as string]: "1700ms" }}>
+              <p className="font-mono text-[10px] uppercase tracking-[0.1em] text-faint">Waypoint 02</p>
+              <p className="mt-0.5 text-[13px] font-medium text-ink">Roles ranked against your resume</p>
+            </div>
+            <div className="fade-up absolute bottom-24 right-6 rounded-lg border border-ink/80 bg-ink px-3.5 py-2.5 text-white shadow-[4px_4px_0_0_var(--color-sun)]" style={{ ["--d" as string]: "3300ms" }}>
+              <p className="font-mono text-[10px] uppercase tracking-[0.1em] text-sun">Summit</p>
+              <p className="mt-0.5 text-[13px] font-medium">You press Submit<span className="blink">_</span></p>
+            </div>
           </div>
         </div>
+      </section>
+
+      {/* Ticker */}
+      <section id="companies" aria-label="Companies" className="scroll-mt-20 border-y border-ink bg-ink py-4 text-white">
+        <div className="overflow-hidden [mask-image:linear-gradient(to_right,transparent,black_8%,black_92%,transparent)]">
+          <ul className="marquee gap-12 pr-12">
+            {[...COMPANIES, ...COMPANIES].map((c, i) => (
+              <li key={`${c}-${i}`} className="flex items-center gap-12 whitespace-nowrap font-display text-[22px] font-semibold tracking-[-0.03em] text-white/80">
+                {c}
+                <span className="h-1.5 w-1.5 rotate-45 bg-sun" aria-hidden />
+              </li>
+            ))}
+          </ul>
+        </div>
+        <p className="mt-3 text-center font-mono text-[10.5px] uppercase tracking-[0.12em] text-white/45">
+          Live openings from these career pages · plus {BOARDS.join(" · ")}
+        </p>
+      </section>
+
+      {/* Try it */}
+      <section className="mx-auto grid max-w-6xl items-center gap-12 px-6 py-24 lg:grid-cols-[0.9fr_1.1fr]">
+        <Reveal>
+          <p className="eyebrow">00 · Try it now</p>
+          <h2 className="mt-3 font-display text-[clamp(32px,4.4vw,52px)] leading-[1.02]">
+            Drop a resume. Get your score in seconds.
+          </h2>
+          <p className="mt-4 max-w-md text-[15.5px] leading-relaxed text-slate2">
+            See exactly what an applicant tracking system sees, with a list of fixes ranked by how many points they&apos;re worth.
+          </p>
+          <ul className="mt-6 space-y-2.5 text-[14px] text-slate2">
+            {["ATS score with a list of specific fixes", "Roles ranked by how well you fit", "A tailored kit for each application"].map((t) => (
+              <li key={t} className="flex items-start gap-2.5">
+                <Check className="mt-0.5 h-4 w-4 shrink-0 text-pulse" /> {t}
+              </li>
+            ))}
+          </ul>
+        </Reveal>
+        <Reveal delay={120}>
+          <div id="drop">
+            <HeroDropzone />
+          </div>
+        </Reveal>
       </section>
 
       {/* Product shot */}
       <section className="mx-auto max-w-6xl px-6">
         <Reveal>
-          <Screenshot src="/screens/overview.png" alt="CareerNorth dashboard overview" priority />
+          <Screenshot src="/screens/overview.png" alt="CareerNorth dashboard overview with Autopilot" priority />
         </Reveal>
       </section>
 
-      {/* Companies */}
-      <section id="companies" className="mx-auto max-w-6xl scroll-mt-20 px-6 py-20">
-        <div className="grid gap-8 md:grid-cols-[220px_1fr]">
-          <p className="text-sm leading-relaxed text-slate2">
-            Live openings from the career pages of these companies, plus {BOARDS.length} job boards.
-          </p>
-          <div>
-            <ul className="flex flex-wrap gap-x-7 gap-y-3">
-              {COMPANIES.map((c) => (
-                <li key={c} className="text-[17px] font-semibold tracking-[-0.01em] text-ink/55">
-                  {c}
-                </li>
-              ))}
-            </ul>
-            <p className="mt-5 text-[12.5px] text-faint">Job boards: {BOARDS.join(" · ")}</p>
+      {/* Autopilot */}
+      <section id="autopilot" className="scroll-mt-16">
+        <div className="mx-auto max-w-6xl px-6 py-28">
+          <div className="max-w-2xl">
+            <p className="eyebrow">01 · Autopilot</p>
+            <h2 className="mt-3 font-display text-[clamp(32px,4.4vw,52px)] leading-[1.02]">
+              Five waypoints between you and the interview.
+            </h2>
+            <p className="mt-4 max-w-xl text-[15.5px] leading-relaxed text-slate2">
+              Turn it on once. Every few hours it runs the whole route on its own and lines up applications that are ready to send.
+            </p>
+          </div>
+          <div className="mt-16">
+            <AutopilotRoute />
           </div>
         </div>
       </section>
@@ -204,7 +282,7 @@ export default async function LandingPage() {
       <section id="how" className="scroll-mt-16 border-t border-line bg-card">
         <div className="mx-auto max-w-6xl px-6 py-20">
           <div className="max-w-2xl">
-            <p className="eyebrow">01 · How it works</p>
+            <p className="eyebrow">02 · How it works</p>
             <h2 className="mt-2 font-serif text-[clamp(30px,4vw,44px)] leading-tight">
               From a resume to a sent application, without switching tabs.
             </h2>
@@ -238,7 +316,7 @@ export default async function LandingPage() {
       <section className="border-t border-line">
         <div className="mx-auto grid max-w-6xl gap-10 px-6 py-20 md:grid-cols-2">
           <div>
-            <p className="eyebrow">02 · Straight answers</p>
+            <p className="eyebrow">03 · Straight answers</p>
             <h2 className="mt-2 font-serif text-[clamp(28px,3.6vw,40px)] leading-tight">What CareerNorth does, and what it won&apos;t.</h2>
             <p className="mt-4 max-w-md text-[15px] leading-relaxed text-slate2">
               Tools that promise to blast your resume to hundreds of jobs get you filtered as spam. This one helps you send fewer,
@@ -291,28 +369,38 @@ export default async function LandingPage() {
       {/* CTA */}
       <section className="border-t border-line">
         <div className="mx-auto max-w-6xl px-6 py-20">
-          <div className="relative flex flex-col items-start justify-between gap-8 overflow-hidden rounded-xl bg-north px-8 py-14 text-white md:flex-row md:items-center md:px-12">
-            <Contours className="pointer-events-none absolute -right-24 -top-48 w-[560px] text-white/60" rings={10} accentRing={3} />
+          <div className="relative flex min-h-[380px] flex-col items-start justify-center gap-8 overflow-hidden rounded-xl bg-north px-8 py-14 text-white md:px-12">
+            <Terrain3D tone="dark" className="pointer-events-none absolute -right-10 top-1/2 hidden h-[440px] w-[560px] -translate-y-1/2 md:block" />
             <div>
               <h2 className="relative font-display text-[clamp(30px,4vw,46px)] leading-[1.05]">Point your job search north.</h2>
               <p className="relative mt-3 text-[15px] text-white/65">Connect your GitHub and see your first matches in about a minute.</p>
             </div>
-            <Link
-              href={signedIn ? "/app" : "/login"}
-              className="btn-primary relative shrink-0 px-5 py-3"
-            >
-              {signedIn ? "Open your dashboard" : "Start for free"} <ArrowRight className="h-4 w-4" />
+            <Link href={cta} className="btn-primary group relative shrink-0 px-6 py-3.5 text-[15px]">
+              {signedIn ? "Open your dashboard" : "Create your free account"}{" "}
+              <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
             </Link>
           </div>
         </div>
       </section>
 
-      <footer className="border-t border-line">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-6 py-8 text-[13px] text-faint">
-          <Logo size={24} />
-          <p>Resume scoring, job search and application tracking.</p>
-          <p>© {new Date().getFullYear()} CareerNorth</p>
+      <footer className="overflow-hidden border-t border-ink">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-6 px-6 py-10 text-[13px] text-slate2">
+          <Logo size={26} />
+          <nav className="flex flex-wrap gap-6">
+            <a href="#how" className="hover:text-ink">How it works</a>
+            <a href="#autopilot" className="hover:text-ink">Autopilot</a>
+            <a href="#faq" className="hover:text-ink">Questions</a>
+            <Link href="/login" className="hover:text-ink">Log in</Link>
+            <Link href="/signup" className="hover:text-ink">Sign up</Link>
+          </nav>
+          <p className="font-mono text-[11px] uppercase tracking-[0.1em] text-faint">© {new Date().getFullYear()} CareerNorth</p>
         </div>
+        <p
+          aria-hidden
+          className="select-none whitespace-nowrap text-center font-display text-[clamp(64px,17vw,250px)] font-extrabold leading-[0.78] tracking-[-0.07em] text-transparent [-webkit-text-stroke:1.5px_var(--color-line2)]"
+        >
+          careernorth
+        </p>
       </footer>
     </main>
   );

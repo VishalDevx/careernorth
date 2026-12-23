@@ -5,7 +5,9 @@ import Linkedin from "next-auth/providers/linkedin";
 import Credentials from "next-auth/providers/credentials";
 import { authConfig } from "./auth.config";
 import { isDbConfigured, getPrisma } from "./lib/db";
-import { verifyPassword } from "./lib/password";
+import { fakeVerify, verifyPassword, MAX_PASSWORD_LENGTH } from "./lib/password";
+import { clientIp, rateLimit, resetRateLimit } from "./lib/rate-limit";
+import { demoEnabled } from "./lib/flags";
 
 function normalizeEmail(input: unknown): string {
   return String(input ?? "")
@@ -45,17 +47,24 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         identifier: { label: "Username or email", type: "text" },
         password: { label: "Password", type: "password" },
       },
-      async authorize(credentials) {
-        const identifier = String(credentials?.identifier ?? "").toLowerCase().trim();
+      async authorize(credentials, request) {
+        const identifier = String(credentials?.identifier ?? "").toLowerCase().trim().slice(0, 254);
         const password = String(credentials?.password ?? "");
-        if (!identifier || !password || !isDbConfigured()) return null;
+        if (!identifier || !password || password.length > MAX_PASSWORD_LENGTH || !isDbConfigured()) return null;
+        // Brute-force guard: 8 tries per account and 30 per IP every 15 minutes.
+        const ip = clientIp(request.headers);
+        const perAccount = rateLimit(`login:id:${identifier}`, 8, 15 * 60_000);
+        const perIp = rateLimit(`login:ip:${ip}`, 30, 15 * 60_000);
+        if (!perAccount.ok || !perIp.ok) return null;
         try {
           const user = await getPrisma().user.findFirst({
             where: { OR: [{ email: identifier }, { username: identifier }] },
           });
-          if (!user?.passwordHash) return null;
+          // Same work whether or not the account exists, so timing can't reveal it.
+          if (!user?.passwordHash) return fakeVerify(password).then(() => null);
           const ok = await verifyPassword(password, user.passwordHash);
           if (!ok) return null;
+          resetRateLimit(`login:id:${identifier}`);
           return {
             id: user.email,
             name: user.name ?? user.username ?? user.email.split("@")[0],
@@ -67,7 +76,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         }
       },
     }),
-    Credentials({
+    ...(demoEnabled() ? [Credentials({
       id: "demo",
       name: "Demo account",
       credentials: {
@@ -78,9 +87,18 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         if (!/^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test(email)) return null;
         return { id: `demo-${email}`, name: email.split("@")[0], email };
       },
-    }),
+    })] : []),
   ],
   callbacks: {
+    // Only accept Google / LinkedIn accounts whose email the provider has verified:
+    // accounts are keyed by email, so an unverified address could open someone else's workspace.
+    signIn({ account, profile }) {
+      if (account?.provider === "google" || account?.provider === "linkedin") {
+        return (profile as { email_verified?: boolean | string } | undefined)?.email_verified === true ||
+          (profile as { email_verified?: boolean | string } | undefined)?.email_verified === "true";
+      }
+      return true;
+    },
     jwt({ token, user }) {
       if (user?.id) token.uid = user.id;
       return token;

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/auth";
+import { clientIp, rateLimit } from "@/lib/rate-limit";
 import { complete, extractJson, isLlmConfigured } from "@/lib/llm";
 
 export const dynamic = "force-dynamic";
@@ -34,6 +35,10 @@ export async function POST(request: NextRequest) {
   const session = await auth();
   const email = session?.user?.email;
   if (!email) return NextResponse.json({ error: "Sign in first." }, { status: 401 });
+  const ipLimit = rateLimit(`ai-tailor:${clientIp(request.headers)}`, 60, 60 * 60_000);
+  if (!ipLimit.ok) {
+    return NextResponse.json({ error: "Too many AI requests from this network. Try again later." }, { status: 429, headers: { "Retry-After": String(ipLimit.retryAfter) } });
+  }
   if (!isLlmConfigured()) {
     return NextResponse.json(
       { error: "AI rewriting isn't enabled. Add an OPENROUTER_API_KEY, GROQ_API_KEY, OPENAI_API_KEY or ANTHROPIC_API_KEY to web/.env." },

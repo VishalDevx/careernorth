@@ -485,7 +485,7 @@ function DashboardInner({ email, name, image }: DashboardProps) {
             </div>
           </header>
 
-          <main className="mx-auto max-w-5xl px-5 py-8 sm:px-10 sm:py-10">
+          <main key={tab} className="tab-in mx-auto max-w-5xl px-5 py-8 sm:px-10 sm:py-10">
             {tab === "overview" && <OverviewTab onNavigate={setTab} />}
             {tab === "pipeline" && <PipelineTab onNavigate={setTab} />}
             {tab === "resumes" && <ResumesTab />}

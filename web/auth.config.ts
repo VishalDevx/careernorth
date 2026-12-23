@@ -17,6 +17,9 @@ export const authConfig = {
   },
   session: {
     strategy: "jwt",
+    // Sign people out after a week of inactivity (Auth.js default is 30 days).
+    maxAge: 7 * 24 * 60 * 60,
+    updateAge: 24 * 60 * 60,
   },
   providers: [],
   trustHost: true,

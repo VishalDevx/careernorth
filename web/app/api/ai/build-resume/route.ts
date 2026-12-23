@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/auth";
+import { clientIp, rateLimit } from "@/lib/rate-limit";
 import { complete, extractJson, isLlmConfigured } from "@/lib/llm";
 import { fetchGithubProfile, githubProjectsSection, githubToPromptText, type GithubProfile } from "@/lib/github-profile";
 
@@ -97,6 +98,10 @@ export async function POST(request: NextRequest) {
   const session = await auth();
   const email = session?.user?.email;
   if (!email) return NextResponse.json({ error: "Sign in first." }, { status: 401 });
+  const ipLimit = rateLimit(`ai-build:${clientIp(request.headers)}`, 15, 60 * 60_000);
+  if (!ipLimit.ok) {
+    return NextResponse.json({ error: "Too many resume builds from this network. Try again later." }, { status: 429, headers: { "Retry-After": String(ipLimit.retryAfter) } });
+  }
 
   let body: BuildBody;
   try {

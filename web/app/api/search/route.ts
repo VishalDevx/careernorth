@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/auth";
+import { clientIp, rateLimit } from "@/lib/rate-limit";
 import { API_SOURCES, LINK_PLATFORMS, searchJobs, type ApiSource } from "@core/jobs/sources";
 
 export const dynamic = "force-dynamic";
@@ -13,6 +14,10 @@ export const dynamic = "force-dynamic";
 export async function GET(request: NextRequest) {
   const session = await auth();
   if (!session?.user) return NextResponse.json({ jobs: [], error: "Sign in to search." }, { status: 401 });
+  const ipLimit = rateLimit(`search:${clientIp(request.headers)}`, 60, 10 * 60_000);
+  if (!ipLimit.ok) {
+    return NextResponse.json({ error: "Too many searches. Wait a few minutes and try again." }, { status: 429, headers: { "Retry-After": String(ipLimit.retryAfter) } });
+  }
 
   const params = request.nextUrl.searchParams;
   const q = (params.get("q") ?? "").trim().slice(0, 120);
