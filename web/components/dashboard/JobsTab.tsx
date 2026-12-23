@@ -22,11 +22,12 @@ import { tailorResume } from "@core/tailor/tailor";
 import type { TailoredResume } from "@core/tailor/tailor";
 import type { ParsedResume } from "@core/resume/parser";
 import { useDashboard } from "./Dashboard";
-import { Heading, EmptyState, CopyButton, Card, VerdictBadge } from "./shared";
+import { Heading, EmptyState, CopyButton, Card, VerdictBadge, GateNotice } from "./shared";
 import ApplyKitModal from "./ApplyKitModal";
 import { tailoredResumeText } from "@/lib/kit";
 import { guessJobMeta, safeHost } from "@/lib/jd";
 import type { LoadedJob, Tab } from "./types";
+import { byFit } from "./rank";
 import type { TrackerStatus } from "@/lib/user-store";
 
 const SOURCES = [
@@ -168,7 +169,7 @@ export default function JobsTab({ onNavigate }: { onNavigate: (t: Tab) => void }
   }
 
   const sorted = useMemo(
-    () => [...jobs].sort((a, b) => (b.fit?.score ?? 0) - (a.fit?.score ?? 0)),
+    () => [...jobs].sort(byFit),
     [jobs],
   );
 
@@ -311,8 +312,8 @@ export default function JobsTab({ onNavigate }: { onNavigate: (t: Tab) => void }
             {sorted.map((j) => {
               const tracked = trackerFor(j.id);
               const fit = j.fit;
-              const strongFit = Boolean(fit && fit.score >= 65);
-              const weakFit = Boolean(fit && fit.score < 65);
+              const strongFit = Boolean(fit && !fit.blocked && fit.score >= 65);
+              const weakFit = Boolean(fit && !fit.blocked && fit.score < 65);
               return (
                 <div
                   key={j.id}
@@ -456,6 +457,7 @@ export default function JobsTab({ onNavigate }: { onNavigate: (t: Tab) => void }
                       </p>
                     </div>
                   )}
+                  {fit && <GateNotice gates={fit.gates} integrityWarning={j.integrityWarning} />}
                 </div>
               );
             })}
@@ -530,7 +532,7 @@ function TailorPanel({
     ["cover", "Cover letter", t.coverLetter],
   ];
 
-  const strongFit = Boolean(job.fit && job.fit.score >= 65);
+  const strongFit = Boolean(job.fit && !job.fit.blocked && job.fit.score >= 65);
   const resumeText = parsed ? tailoredResumeText(parsed, t) : "";
 
   const downloadHref = () => {

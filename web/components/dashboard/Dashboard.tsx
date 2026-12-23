@@ -27,11 +27,13 @@ import {
   Loader2,
 } from "lucide-react";
 import { analyzeJobFit } from "@core/jobs/fit";
+import { checkPosting } from "@core/jobs/posting-guard";
 import { parseResume } from "@core/resume/parser";
 import type { ParsedResume } from "@core/resume/parser";
 import { scoreResume } from "@core/ats/scorer";
 import type { AtsReport } from "@core/ats/scorer";
 import * as store from "@/lib/user-store";
+import { candidateConstraints } from "@/lib/candidate";
 import type { UserProfile, StoredResume, TrackerEntry, TrackerStatus } from "@/lib/user-store";
 import type { LoadedJob, Tab } from "./types";
 import OverviewTab from "./OverviewTab";
@@ -67,6 +69,8 @@ interface DashboardCtxValue {
   trackerFor: (jobId: string) => TrackerEntry | undefined;
   setJobStatus: (jobId: string, status: TrackerStatus) => void;
   setJobNote: (jobId: string, note: string) => void;
+  /** Record that a follow-up was sent for an application. */
+  logFollowUp: (jobId: string) => void;
   resetWorkspace: () => void;
   syncState: SyncState;
   setActiveTabTo: (t: Tab) => void;
@@ -185,15 +189,20 @@ function DashboardInner({ email, name, image }: DashboardProps) {
   );
   const baseReport = useMemo(() => (parsed ? scoreResume(parsed) : null), [parsed]);
 
+  const constraints = useMemo(() => candidateConstraints(profile), [profile]);
   const jobs = useMemo<LoadedJob[]>(
     () =>
       parsed
-        ? rawJobs.map((j) => ({
-            ...j,
-            fit: analyzeJobFit(parsed, { title: j.title, company: j.company, description: j.description }),
-          }))
+        ? rawJobs.map((j) => {
+            const check = checkPosting(j.description ?? "");
+            return {
+              ...j,
+              integrityWarning: check.warning,
+              fit: analyzeJobFit(parsed, { title: j.title, company: j.company, description: check.clean }, constraints),
+            };
+          })
         : rawJobs,
-    [rawJobs, parsed],
+    [rawJobs, parsed, constraints],
   );
 
   useEffect(() => {
@@ -382,7 +391,17 @@ function DashboardInner({ email, name, image }: DashboardProps) {
     setSelectedJobId,
     tracker,
     trackerFor,
-    setJobStatus: (jobId, status) => upsertTracker(jobId, { status }),
+    setJobStatus: (jobId, status) => {
+      const cur = tracker.find((t) => t.jobId === jobId);
+      const patch: Partial<TrackerEntry> = { status };
+      if (status !== "saved" && !cur?.appliedAt) patch.appliedAt = Date.now();
+      if (status === "interview" || status === "offer") patch.reachedInterview = true;
+      upsertTracker(jobId, patch);
+    },
+    logFollowUp: (jobId) => {
+      const cur = tracker.find((t) => t.jobId === jobId);
+      upsertTracker(jobId, { followUps: [...(cur?.followUps ?? []), Date.now()] });
+    },
     setJobNote: (jobId, note) => upsertTracker(jobId, { note }),
     resetWorkspace,
     syncState,

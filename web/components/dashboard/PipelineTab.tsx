@@ -22,6 +22,7 @@ import { safeHost } from "@/lib/jd";
 import { saveApplyKit, listHistory } from "@/lib/history";
 import { getDailyGoal, setDailyGoal } from "@/lib/user-store";
 import type { LoadedJob, Tab } from "./types";
+import { byFit } from "./rank";
 import type { TrackerStatus } from "@/lib/user-store";
 
 const GOAL_OPTIONS = [5, 10, 15, 20, 25, 30];
@@ -74,7 +75,7 @@ export default function PipelineTab({ onNavigate }: { onNavigate: (t: Tab) => vo
   }, [email]);
 
   const sorted = useMemo(
-    () => [...jobs].sort((a, b) => (b.fit?.score ?? 0) - (a.fit?.score ?? 0)),
+    () => [...jobs].sort(byFit),
     [jobs],
   );
 

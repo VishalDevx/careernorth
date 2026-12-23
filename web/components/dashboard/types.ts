@@ -13,6 +13,8 @@ export interface LoadedJob extends JobPosting {
   /** "direct": the employer's own form (Greenhouse/Lever/Ashby), no job-board login. */
   applyType?: "direct" | "board";
   fit?: ReturnType<typeof analyzeJobFit>;
+  /** Set when the posting contains hidden or AI-directed text. */
+  integrityWarning?: string | null;
 }
 
 export type Tab = "overview" | "pipeline" | "resumes" | "jobs" | "tracker" | "prep" | "profile" | "history";

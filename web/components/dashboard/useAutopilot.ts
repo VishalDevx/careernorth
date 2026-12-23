@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { analyzeJobFit } from "@core/jobs/fit";
 import type { ParsedResume } from "@core/resume/parser";
 import { buildApplyKit } from "@/lib/kit";
+import { candidateConstraints } from "@/lib/candidate";
 import { saveApplyKit } from "@/lib/history";
 import type { TrackerEntry, UserProfile } from "@/lib/user-store";
 import type { LoadedJob } from "./types";
@@ -194,8 +195,12 @@ export function useAutopilot(deps: Deps): AutopilotState {
       const tracked = new Set(d.tracker.map((t) => t.jobId));
       const pool = [...d.rawJobs, ...fresh]
         .filter((j) => !kitted.has(j.id) && !tracked.has(j.id) && (j.description ?? "").length > 80)
-        .map((j) => ({ ...j, fit: analyzeJobFit(parsed, { title: j.title, company: j.company, description: j.description }) }))
-        .filter((j) => j.fit.score >= settings.minFit)
+        .map((j) => ({
+          ...j,
+          fit: analyzeJobFit(parsed, { title: j.title, company: j.company, description: j.description }, candidateConstraints(d.profile)),
+        }))
+        // Never prepare an application the posting rules you out of.
+        .filter((j) => !j.fit.blocked && j.fit.score >= settings.minFit)
         .sort((a, b) => b.fit.score - a.fit.score)
         .slice(0, settings.perRun);
 

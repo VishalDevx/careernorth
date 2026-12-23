@@ -237,6 +237,7 @@ export default function ProfileTab() {
               ["currentSalary", "Current salary (CTC)", "₹18 LPA"],
               ["expectedSalary", "Expected salary", "₹25 LPA / negotiable"],
               ["workAuthorization", "Work authorization", "Indian citizen; no sponsorship needed"],
+              ["languages", "Languages you work in", "English, Hindi"],
               ["pronouns", "Pronouns (optional)", ""],
             ] as Array<[keyof ApplyDetails, string, string]>
           ).map(([key, label, ph]) => (

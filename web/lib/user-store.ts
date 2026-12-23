@@ -23,6 +23,8 @@ export interface ApplyDetails {
   currentSalary: string;
   expectedSalary: string;
   workAuthorization: string;
+  /** Languages you can work in, comma-separated, e.g. "English, Hindi". */
+  languages: string;
   relocate: "yes" | "no" | "depends";
   yearsExperience: string;
   pronouns: string;
@@ -37,6 +39,7 @@ export const DEFAULT_APPLY: ApplyDetails = {
   currentSalary: "",
   expectedSalary: "",
   workAuthorization: "",
+  languages: "",
   relocate: "depends",
   yearsExperience: "",
   pronouns: "",
@@ -56,6 +59,12 @@ export interface TrackerEntry {
   status: TrackerStatus;
   note: string;
   updatedAt: number;
+  /** When it was first marked applied; follow-up timing counts from here. */
+  appliedAt?: number;
+  /** Times a follow-up was sent. */
+  followUps?: number[];
+  /** Got to an interview at some point, even if later rejected. */
+  reachedInterview?: boolean;
 }
 
 export const DEFAULT_PROFILE: UserProfile = {

@@ -30,7 +30,8 @@ import { saveApplyKit } from "@/lib/history";
 import { buildAnswers, type Answer } from "@/lib/answers";
 import { kitAutofillPayload } from "@/lib/autofill";
 import { safeHost } from "@/lib/jd";
-import { CopyButton } from "./shared";
+import { CopyButton, GateNotice } from "./shared";
+import { findEchoes } from "@core/tailor/echo";
 import { useDashboard } from "./Dashboard";
 
 type KitTab = "job" | "resume" | "letter" | "answers";
@@ -68,6 +69,8 @@ export default function ApplyKitModal({
   const [opened, setOpened] = useState(false);
   const [pdfBusy, setPdfBusy] = useState<"resume" | "letter" | null>(null);
   const status = trackerFor(job.id)?.status;
+  // Sentences the letter copied from the posting; recruiters spot their own words.
+  const echoes = useMemo(() => findEchoes(coverLetter, job.description ?? ""), [coverLetter, job.description]);
   const applied = status === "applied" || status === "interview" || status === "offer";
 
   const weakFit = Boolean(job.fit && job.fit.score < 65);
@@ -330,6 +333,12 @@ export default function ApplyKitModal({
 
           {tab === "job" && <JobPane job={job} />}
 
+          {tab === "resume" && job.fit && (job.fit.gates.length > 0 || job.integrityWarning) && (
+            <div className="mb-4">
+              <GateNotice gates={job.fit.gates} integrityWarning={job.integrityWarning} />
+            </div>
+          )}
+
           {tab === "resume" && (
             <>
               <KitSection
@@ -357,6 +366,7 @@ export default function ApplyKitModal({
           )}
 
           {tab === "letter" && (
+            <>
             <KitSection
               icon={<Mail className="h-4 w-4 text-pulse" />}
               label="Cover letter"
@@ -370,6 +380,34 @@ export default function ApplyKitModal({
                 </button>
               }
             />
+            <div
+              className={`mt-3 rounded-xl border px-4 py-3 text-xs ${
+                echoes.length ? "border-amber-500/25 bg-amber-500/5" : "border-line bg-bg2/60"
+              }`}
+            >
+              <p className="font-mono text-[10px] uppercase tracking-[0.08em] text-slate2">Copied-phrase check</p>
+              {echoes.length === 0 ? (
+                <p className="mt-1 text-slate2">
+                  <Check className="mr-1 inline h-3.5 w-3.5 text-pulse" />
+                  No sentences lifted from the posting. Keywords are reused, the wording is yours.
+                </p>
+              ) : (
+                <>
+                  <p className="mt-1 text-slate2">
+                    {echoes.length} phrase{echoes.length > 1 ? "s are" : " is"} copied word for word from the posting. Recruiters
+                    notice their own sentences. Keep the keywords, reword the rest in your own voice:
+                  </p>
+                  <ul className="mt-2 space-y-1.5">
+                    {echoes.slice(0, 8).map((e, i) => (
+                      <li key={i} className="border-l-2 border-amber-500/60 pl-2 text-ink">
+                        &ldquo;{e.text}&rdquo;
+                      </li>
+                    ))}
+                  </ul>
+                </>
+              )}
+            </div>
+            </>
           )}
 
           {tab === "answers" && (

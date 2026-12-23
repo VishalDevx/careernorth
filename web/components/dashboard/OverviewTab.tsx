@@ -13,13 +13,15 @@ import {
 import { useDashboard } from "./Dashboard";
 import AutopilotCard from "./AutopilotCard";
 import ScoreRing from "./ScoreRing";
+import { followUpDue, funnel } from "@core/tracker/followup";
 import { Heading, Card, EmptyState, VerdictBadge } from "./shared";
 import type { Tab } from "./types";
+import { byFit } from "./rank";
 
 export default function OverviewTab({ onNavigate }: { onNavigate: (t: Tab) => void }) {
   const { profile, parsed, baseReport, jobs, tracker, resumes } = useDashboard();
 
-  const ranked = [...jobs].sort((a, b) => (b.fit?.score ?? 0) - (a.fit?.score ?? 0));
+  const ranked = [...jobs].sort(byFit);
   const best = ranked[0] ?? null;
   const hasResume = Boolean(parsed && baseReport);
 
@@ -41,11 +43,9 @@ export default function OverviewTab({ onNavigate }: { onNavigate: (t: Tab) => vo
     },
   ];
 
-  const statusCounts = {
-    applied: tracker.filter((t) => t.status === "applied").length,
-    interview: tracker.filter((t) => t.status === "interview").length,
-    offer: tracker.filter((t) => t.status === "offer").length,
-  };
+  // Cumulative: an offer also counts as an interview and an application.
+  const f = funnel(tracker);
+  const nudges = tracker.filter((t) => followUpDue(t)).length;
 
   const topSkills = parsed?.skills.slice(0, 14) ?? [];
 
@@ -170,22 +170,36 @@ export default function OverviewTab({ onNavigate }: { onNavigate: (t: Tab) => vo
             <Card>
               <div className="flex items-center gap-2">
                 <TrendingUp className="h-4 w-4 text-north" />
-                <p className="eyebrow">Pipeline</p>
+                <p className="eyebrow">Funnel</p>
+                {f.applied > 0 && (
+                  <span className="ml-auto font-mono text-[11px] text-slate2">{f.responseRate}% reach interview</span>
+                )}
               </div>
-              <div className="mt-3 grid grid-cols-3 gap-3 text-center">
-                {[
-                  ["Applied", statusCounts.applied, "#1a1a17"],
-                  ["Interviews", statusCounts.interview, "#cc3d08"],
-                  ["Offers", statusCounts.offer, "#c98a12"],
-                ].map(([label, n, color]) => (
-                  <div key={label as string} className="rounded-xl bg-bg2 py-3">
-                    <div className="font-serif text-[30px] leading-none" style={{ color: color as string }}>
-                      {n as number}
+              <div className="mt-4 space-y-2.5">
+                {(
+                  [
+                    ["Applied", f.applied, "bg-ink"],
+                    ["Interviews", f.interviews, "bg-pulse"],
+                    ["Offers", f.offers, "bg-sun"],
+                  ] as const
+                ).map(([label, n, bar]) => (
+                  <div key={label} className="grid grid-cols-[84px_1fr_32px] items-center gap-3">
+                    <span className="text-[12.5px] text-slate2">{label}</span>
+                    <div className="h-2.5 overflow-hidden rounded-full bg-bg2">
+                      <div
+                        className={`h-full rounded-full ${bar} transition-[width] duration-700`}
+                        style={{ width: `${f.applied ? Math.max(n ? 4 : 0, (n / f.applied) * 100) : 0}%` }}
+                      />
                     </div>
-                    <div className="mt-1.5 text-[12px] text-faint">{label as string}</div>
+                    <span className="text-right font-mono text-[13px] text-ink">{n}</span>
                   </div>
                 ))}
               </div>
+              {nudges > 0 && (
+                <p className="mt-3 rounded-lg bg-pulse/10 px-3 py-2 text-[12.5px] text-ink">
+                  {nudges} application{nudges > 1 ? "s are" : " is"} ready for a follow-up.
+                </p>
+              )}
               <button
                 onClick={() => onNavigate("tracker")}
                 className="mt-3 inline-flex items-center gap-1.5 text-sm font-medium text-north hover:underline"

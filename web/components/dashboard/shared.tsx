@@ -92,3 +92,38 @@ export function Card({
     </div>
   );
 }
+
+/** Deal-breakers and integrity warnings for one posting, quoted from the posting itself. */
+export function GateNotice({
+  gates,
+  integrityWarning,
+}: {
+  gates: Array<{ kind: string; verdict: "fail" | "flag"; quote: string; reason: string }>;
+  integrityWarning?: string | null;
+}) {
+  if (gates.length === 0 && !integrityWarning) return null;
+  return (
+    <div className="mt-3 space-y-2">
+      {integrityWarning && (
+        <div className="rounded-lg border border-red-500/30 bg-red-500/5 px-3 py-2 text-xs text-ink">
+          <p className="font-mono text-[10px] uppercase tracking-[0.08em] text-red-700">Posting check</p>
+          <p className="mt-1 text-slate2">{integrityWarning}</p>
+        </div>
+      )}
+      {gates.map((g, i) => (
+        <div
+          key={`${g.kind}-${i}`}
+          className={`rounded-lg border px-3 py-2 text-xs ${
+            g.verdict === "fail" ? "border-red-500/30 bg-red-500/5" : "border-amber-500/25 bg-amber-500/5"
+          }`}
+        >
+          <p className={`font-mono text-[10px] uppercase tracking-[0.08em] ${g.verdict === "fail" ? "text-red-700" : "text-amber-700"}`}>
+            {g.verdict === "fail" ? "Deal-breaker" : "Check first"} · {g.kind}
+          </p>
+          <p className="mt-1 text-ink">{g.reason}</p>
+          <p className="mt-1 border-l-2 border-line2 pl-2 italic text-slate2">&ldquo;{g.quote}&rdquo;</p>
+        </div>
+      ))}
+    </div>
+  );
+}

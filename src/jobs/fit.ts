@@ -1,5 +1,8 @@
 import type { ParsedResume } from "../resume/parser.js";
 import { recognizeSkills } from "../resume/parser.js";
+import { checkGates, type CandidateConstraints, type Gate } from "./gates.js";
+
+export type { CandidateConstraints, Gate } from "./gates.js";
 
 export interface JobPosting {
   /** Title of the role. */
@@ -26,12 +29,19 @@ export interface JobFit {
   reasoning: string[];
   /** Whether to apply: recommended / possible / not recommended. */
   verdict: "recommended" | "possible" | "not-recommended";
+  /** Deal-breakers found in the posting (citizenship, sponsorship, language…). */
+  gates: Gate[];
+  /** True when a gate rules the candidate out; the score is then moot. */
+  blocked: boolean;
 }
 
 const SENIORITY_WORDS = ["junior", "mid", "senior", "staff", "principal", "lead", "head", "architect", "intern", "fresher", "entry-level", "manager"];
 
-/** Score how well a resume fits a single job description. */
-export function analyzeJobFit(resume: ParsedResume, job: JobPosting): JobFit {
+/**
+ * Score how well a resume fits a single job description. Pass `candidate` to
+ * also check the posting's deal-breakers against the user's situation.
+ */
+export function analyzeJobFit(resume: ParsedResume, job: JobPosting, candidate?: CandidateConstraints): JobFit {
   const resumeSkills = new Set(resume.skills.length > 0 ? resume.skills : recognizeSkills(resume.text));
   const jd = job.description.toLowerCase();
   const jdSkills = recognizeSkills(job.description);
@@ -72,7 +82,12 @@ export function analyzeJobFit(resume: ParsedResume, job: JobPosting): JobFit {
   if (!educationMatch) reasoning.push("Job requires a degree and no education section was found.");
   if (missing.length > 0) reasoning.push(`Key gaps: ${missing.slice(0, 6).join(", ")}${missing.length > 6 ? "…" : ""}.`);
 
-  const verdict = score >= 65 ? "recommended" : score >= 45 ? "possible" : "not-recommended";
+  const gates = checkGates(job.description, candidate);
+  const blocked = gates.some((g) => g.verdict === "fail");
+  if (blocked) reasoning.unshift(gates.find((g) => g.verdict === "fail")!.reason);
+  else if (gates.length > 0) reasoning.push(`Check before applying: ${gates.map((g) => g.reason).join(" ")}`);
+
+  const verdict = blocked ? "not-recommended" : score >= 65 ? "recommended" : score >= 45 ? "possible" : "not-recommended";
 
   return {
     score,
@@ -83,6 +98,8 @@ export function analyzeJobFit(resume: ParsedResume, job: JobPosting): JobFit {
     seniority,
     reasoning,
     verdict,
+    gates,
+    blocked,
   };
 }
 
