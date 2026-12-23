@@ -104,7 +104,7 @@ describe("recognizeSkills", () => {
     const found = recognizeSkills("Experience with Kubernetes, Go, and Postgres at scale.");
     expect(found).toContain("kubernetes");
     expect(found).toContain("go");
-    expect(found).toContain("postgres");
+    expect(found).toContain("postgresql");
   });
 
   it("does not match substrings", () => {

@@ -3,7 +3,7 @@
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useSession } from "next-auth/react";
-import { CloudUpload, FileText, Loader2, ArrowRight, Lock } from "lucide-react";
+import { CloudUpload, FileText, Loader2, Lock } from "lucide-react";
 import { readResumeFile, useDropzone } from "@/lib/resume-file";
 
 const SAMPLE_RESUME = `Vishal Sharma
@@ -50,7 +50,7 @@ export default function HeroDropzone() {
     setError(null);
     try {
       const { text, name } = await readResumeFile(file);
-      if (text.trim().length < 40) throw new Error("The file looks empty — is it a plain text resume?");
+      if (text.trim().length < 40) throw new Error("The file looks empty. Is it a text-based resume?");
       localStorage.setItem("cn:pending-resume", JSON.stringify({ name, text }));
       if (status === "authenticated") {
         goApp();
@@ -82,54 +82,51 @@ export default function HeroDropzone() {
       onClick={openPicker}
       role="button"
       tabIndex={0}
+      aria-label="Upload your resume"
       onKeyDown={(e) => e.key === "Enter" && openPicker()}
-      className="group relative cursor-pointer rounded-2xl border border-line2 bg-card p-10 text-center shadow-[var(--shadow-card)] transition-all duration-300 hover:border-pulse/40 hover:shadow-[0_16px_40px_rgba(37,99,235,0.12)] animate-pulse-glow"
+      className="group relative cursor-pointer rounded-xl border border-ink/80 bg-card shadow-[var(--shadow-pop)] transition-transform hover:-translate-y-0.5"
     >
-      <input
-        ref={inputRef}
-        type="file"
-        accept=".pdf,.txt,.md,.docx"
-        className="hidden"
-        onChange={onSelect}
-      />
-      {busy ? (
-        <div className="flex flex-col items-center gap-3">
-          <Loader2 className="h-8 w-8 animate-spin text-pulse" />
-          <p className="text-sm text-slate2">Reading your resume…</p>
-        </div>
-      ) : (
-        <>
-          <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-xl bg-gradient-to-br from-pulse to-north text-white shadow-[0_8px_20px_rgba(37,99,235,0.25)] transition-transform duration-300 group-hover:scale-110">
-            {fileName ? <FileText className="h-6 w-6" /> : <CloudUpload className="h-6 w-6" />}
+      <input ref={inputRef} type="file" accept=".pdf,.txt,.md" className="hidden" onChange={onSelect} />
+      <div className="flex items-center justify-between border-b border-line px-3.5 py-2.5 font-mono text-[10.5px] uppercase tracking-[0.1em] text-faint">
+        <span>Resume scan</span>
+        <span className="flex items-center gap-1.5">
+          <span className="h-1.5 w-1.5 rounded-full bg-sun" /> ready
+        </span>
+      </div>
+      <div className="p-2">
+      <div className="chart-grid rounded-lg border border-dashed border-line2 px-6 py-10 text-center transition-colors group-hover:border-sun group-hover:bg-mint/40">
+        {busy ? (
+          <div className="flex flex-col items-center gap-3 py-6">
+            <Loader2 className="h-6 w-6 animate-spin text-pulse" />
+            <p className="text-sm text-slate2">Reading your resume…</p>
           </div>
-          <p className="text-base font-medium text-ink">
-            {fileName ? `Ready: ${fileName}` : "Drop your resume here"}
-          </p>
-          <p className="mt-1 text-sm text-slate2">
-            or click to browse · <span className="text-faint">PDF / TXT / MD</span>
-          </p>
-          <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
-            <button
-              onClick={(e) => {
-                e.stopPropagation();
-                useSample();
-              }}
-              className="rounded-lg bg-ink px-4 py-2 text-sm font-medium text-white transition-transform hover:-translate-y-0.5"
-            >
-              Try the sample resume
-            </button>
-            <span className="flex items-center gap-1.5 text-xs text-faint">
-              <Lock className="h-3 w-3" /> Private workspace after sign-in
-            </span>
-          </div>
-          {status === "unauthenticated" && (
-            <p className="mt-4 inline-flex items-center gap-1.5 rounded-full border border-pulse/25 bg-pulse/5 px-3 py-1 text-xs text-pulse">
-              <Lock className="h-3 w-3" /> You&apos;ll sign in before your dashboard opens
-            </p>
-          )}
-        </>
-      )}
-      {error && <p className="mt-4 text-sm text-cyber">{error}</p>}
+        ) : (
+          <>
+            <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-lg bg-ink text-sun">
+              {fileName ? <FileText className="h-5 w-5" /> : <CloudUpload className="h-5 w-5" />}
+            </div>
+            <p className="text-[15px] font-medium text-ink">{fileName ? `Ready: ${fileName}` : "Drop your resume to get scored"}</p>
+            <p className="mt-1 text-[13px] text-faint">PDF, TXT or Markdown · or click to choose a file</p>
+            <div className="mt-5 flex justify-center">
+              <button
+                onClick={(e) => {
+                  e.stopPropagation();
+                  useSample();
+                }}
+                className="text-[13px] font-medium text-pulse underline decoration-pulse/30 underline-offset-4 hover:decoration-pulse"
+              >
+                No resume handy? Use a sample
+              </button>
+            </div>
+          </>
+        )}
+        {error && <p className="mt-4 text-sm text-cyber">{error}</p>}
+      </div>
+      </div>
+      <p className="flex items-center justify-center gap-1.5 px-3 pb-1 pt-2.5 text-[12px] text-faint">
+        <Lock className="h-3 w-3" />
+        {status === "unauthenticated" ? "You'll sign in first. Your resume stays in your own workspace." : "Opens in your private workspace."}
+      </p>
     </div>
   );
 }

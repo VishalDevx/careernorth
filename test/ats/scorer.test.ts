@@ -84,6 +84,13 @@ describe("scoreResume", () => {
     const r = parseResume(STRONG_RESUME);
     expect(scoreResume(r).total).toBeLessThanOrEqual(100);
   });
+
+  it("category maximums add up to exactly 100", () => {
+    const report = scoreResume(parseResume(STRONG_RESUME));
+    const sum = Object.values(report.breakdown).reduce((n, c) => n + c.max, 0);
+    expect(sum).toBe(100);
+    for (const c of Object.values(report.breakdown)) expect(c.earned).toBeLessThanOrEqual(c.max);
+  });
 });
 
 describe("atsGrade", () => {

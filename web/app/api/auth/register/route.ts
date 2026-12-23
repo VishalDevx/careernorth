@@ -1,13 +1,23 @@
 import { NextResponse } from "next/server";
 import { isDbConfigured, getPrisma } from "@/lib/db";
-import { hashPassword } from "@/lib/password";
+import { hashPassword, passwordProblem } from "@/lib/password";
+import { clientIp, rateLimit } from "@/lib/rate-limit";
 
 export async function POST(req: Request) {
   try {
     if (!isDbConfigured()) {
       return NextResponse.json(
-        { error: "Database is not configured. Add DATABASE_URL to web/.env.local to enable username & password accounts." },
+        { error: "Database is not configured. Add DATABASE_URL to web/.env to enable username & password accounts." },
         { status: 503 },
+      );
+    }
+
+    // At most 5 new accounts per IP per hour.
+    const limit = rateLimit(`register:${clientIp(req.headers)}`, 5, 60 * 60_000);
+    if (!limit.ok) {
+      return NextResponse.json(
+        { error: "Too many sign-ups from this network. Try again later." },
+        { status: 429, headers: { "Retry-After": String(limit.retryAfter) } },
       );
     }
 
@@ -18,9 +28,9 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "Invalid request body." }, { status: 400 });
     }
 
-    const name = String(body.name ?? "").trim();
+    const name = String(body.name ?? "").trim().slice(0, 80);
     const username = String(body.username ?? "").trim().toLowerCase();
-    const email = String(body.email ?? "").toLowerCase().trim();
+    const email = String(body.email ?? "").toLowerCase().trim().slice(0, 254);
     const password = String(body.password ?? "");
 
     if (!/^[a-z0-9_.-]{3,20}$/.test(username)) {
@@ -32,9 +42,8 @@ export async function POST(req: Request) {
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test(email)) {
       return NextResponse.json({ error: "Enter a valid email address." }, { status: 400 });
     }
-    if (password.length < 8) {
-      return NextResponse.json({ error: "Password must be at least 8 characters." }, { status: 400 });
-    }
+    const weak = passwordProblem(password, { username, email });
+    if (weak) return NextResponse.json({ error: weak }, { status: 400 });
 
     const prisma = getPrisma();
     const existing = await prisma.user.findFirst({

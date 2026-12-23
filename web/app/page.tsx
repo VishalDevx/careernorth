@@ -1,354 +1,406 @@
 import Link from "next/link";
-import { LogoMark } from "@/components/Logo";
-import {
-  Search,
-  Check,
-  ArrowRight,
-  TerminalSquare,
-  Star,
-  CloudUpload,
-  Gauge,
-  Send,
-} from "lucide-react";
+import Image from "next/image";
+import { ArrowRight, Check, Minus } from "lucide-react";
 import { auth } from "@/auth";
-import Reveal from "@/components/Reveal";
 import Navbar from "@/components/Navbar";
 import HeroDropzone from "@/components/HeroDropzone";
-import HeroVisual from "@/components/HeroVisual";
-import FeatureCard from "@/components/FeatureCard";
-import type { FeatureKey } from "@/lib/features";
-import { OrbitalRings, Sparkle, CrossDots, ConnectorDots } from "@/components/Deco";
+import Reveal from "@/components/Reveal";
+import Logo from "@/components/Logo";
+import Contours from "@/components/Contours";
+import Terrain3D from "@/components/Terrain3D";
+import { AutopilotRoute, CountUp, Tilt } from "@/components/Motion";
 
-/* ---------- content data ---------- */
+const COMPANIES = [
+  "Stripe",
+  "GitLab",
+  "Groww",
+  "Zeta",
+  "Paytm",
+  "Meesho",
+  "CRED",
+  "OpenAI",
+  "Notion",
+  "Databricks",
+  "Cloudflare",
+  "MongoDB",
+  "Figma",
+  "Airbnb",
+  "Discord",
+  "Duolingo",
+  "Supabase",
+  "Vercel",
+];
 
-const FEATURES: Array<{ key: FeatureKey; title: string; body: string }> = [
+const BOARDS = ["Remotive", "RemoteOK", "Himalayas", "Jobicy", "Arbeitnow", "LinkedIn"];
+
+const STEPS: Array<{
+  n: string;
+  title: string;
+  body: string;
+  points: string[];
+  img: string;
+  alt: string;
+}> = [
   {
-    key: "ats",
-    title: "ATS score in seconds",
-    body: "Drop your resume and get a real 0-100 ATS score — keywords, sections, action verbs, metrics, formatting. Know exactly where you stand before a recruiter does.",
+    n: "1",
+    title: "Know where your resume stands",
+    body: "Upload a PDF and get the same kind of read an applicant tracking system does: a score out of 100 and a plain list of what's costing you points.",
+    points: ["Missing sections, weak bullets, no numbers", "Skills recognised the way recruiters search for them", "Years of experience worked out from your dates"],
+    img: "/screens/score.png",
+    alt: "Overview with an ATS score of 75 and a list of quick fixes",
   },
   {
-    key: "match",
-    title: "Matched to the right jobs",
-    body: "CareerNorth reads your tech stack and experience, then searches LinkedIn, Naukri, Indeed, Cutshort, Wellfound and company career pages for roles you genuinely fit.",
+    n: "2",
+    title: "Search boards and company career pages at once",
+    body: "One search covers remote job boards and the hiring pages of companies like Stripe, Groww and Zeta. Every result is ranked by how well it fits your resume.",
+    points: ["Location aware: India finds Bengaluru, Pune and Gurugram", "Direct-apply roles need no job-board account", "Fit score with the skills you have and the ones you're missing"],
+    img: "/screens/jobs.png",
+    alt: "Jobs screen listing roles from company career pages, ranked by fit",
   },
   {
-    key: "tailor",
-    title: "Tailored to every role",
-    body: "Every application is rewritten for the specific job — summary, skill order, bullet guidance, recruiter pitch and cover letter that speak the role's language.",
+    n: "3",
+    title: "Get everything the application asks for",
+    body: "Open a job and the apply kit is ready: a resume tailored to the posting, a cover letter, and answers to the questions forms always ask.",
+    points: ["Resume and cover letter as clean PDFs", "Notice period, salary, work authorisation, filled in once", "\"Why this company?\" written from the job post"],
+    img: "/screens/answers.png",
+    alt: "Apply kit with pre-written answers to application form questions",
   },
   {
-    key: "track",
-    title: "Track your way to an offer",
-    body: "Move every application through a visual pipeline — applied, interview, offer. Prep per role and build tailored resumes as you go.",
+    n: "4",
+    title: "Apply, then keep track",
+    body: "Submit on the employer's own site and mark it applied. The job moves into your tracker with the exact resume you sent, so follow-ups and interviews don't get lost.",
+    points: ["Saved, applied, interview, offer", "Notes per application", "Interview prep built from the job's requirements"],
+    img: "/screens/tracker.png",
+    alt: "Application tracker with columns for saved, applied, interview and offer",
   },
 ];
 
-const STEPS = [
+const FAQ = [
   {
-    n: "01",
-    icon: CloudUpload,
-    title: "Add your resume",
-    body: "Upload a PDF or text resume, or build one from scratch. CareerNorth maps your skills, experience, education and contact details instantly.",
+    q: "Does CareerNorth apply to jobs for me?",
+    a: "It does everything except the final click. Autopilot finds and ranks jobs and writes a tailored resume and cover letter for each one; the autofill button fills the form on Naukri, Wellfound, Indeed or the company's own site. You check it and press Submit. Job sites ban bots that submit for you, and you should see what goes out under your name.",
   },
   {
-    n: "02",
-    icon: Gauge,
-    title: "Score your fit",
-    body: "Get an ATS score plus a per-job fit analysis. See exactly which skills you cover and which gaps to close.",
+    q: "Will it make things up on my resume?",
+    a: "No. Tailoring reorders and rephrases what's already there and moves the skills a job asks for to the top. The optional AI rewrite is instructed never to add employers, titles, numbers or skills you don't have, and every change is shown to you before you use it.",
   },
   {
-    n: "03",
-    icon: Search,
-    title: "Search the best roles",
-    body: "CareerNorth hunts across every platform — job boards and company career pages — and ranks roles by how well your stack matches.",
+    q: "Where is my data stored?",
+    a: "In your browser, scoped to your account. If the site is connected to a database, your workspace also syncs to your account so it's there on other devices. Nothing is shared with employers until you send it.",
   },
   {
-    n: "04",
-    icon: Send,
-    title: "Tailor, apply, track",
-    body: "Every application gets a tailored resume, pitch and cover letter. Track the pipeline, prep for interviews, and chase the offer.",
+    q: "What does it cost?",
+    a: "Nothing. CareerNorth is a free, open project.",
   },
 ];
+
+function Screenshot({ src, alt, priority = false }: { src: string; alt: string; priority?: boolean }) {
+  return (
+    <Tilt>
+    <div className="overflow-hidden rounded-xl border border-ink/80 bg-card shadow-[8px_8px_0_0_rgba(17,17,16,0.9)]">
+      <div className="flex h-8 items-center gap-1.5 border-b border-line bg-bg2/70 px-3">
+        <span className="h-2.5 w-2.5 rounded-full bg-line2" />
+        <span className="h-2.5 w-2.5 rounded-full bg-line2" />
+        <span className="h-2.5 w-2.5 rounded-full bg-line2" />
+        <span className="mx-auto rounded bg-card px-10 py-0.5 text-[10.5px] text-faint">careernorth.app</span>
+      </div>
+      <Image src={src} alt={alt} width={1440} height={900} priority={priority} className="block h-auto w-full" />
+    </div>
+    </Tilt>
+  );
+}
 
 export default async function LandingPage() {
   const session = await auth();
   const signedIn = Boolean(session?.user);
+  const cta = signedIn ? "/app" : "/signup";
 
   return (
-    <main className="relative overflow-x-clip">
-      {/* Glow blobs */}
-      <div className="glow-blob left-[-10%] top-[-5%] h-[420px] w-[420px] bg-pulse/12" />
-      <div className="glow-blob right-[-12%] top-[20%] h-[460px] w-[460px] bg-north/12" />
-      <div className="glow-blob bottom-[-10%] left-[30%] h-[380px] w-[380px] bg-pulse/8" />
-
-      {/* Nav */}
-      <Navbar signedIn={signedIn} />
+    <main className="overflow-x-clip">
+      <Navbar signedIn={signedIn} userName={session?.user?.name} />
 
       {/* Hero */}
-      <section className="relative z-10 mx-auto max-w-6xl px-6 pb-16 pt-20">
-        <Reveal className="flex flex-col items-center text-center">
-          <span className="mb-6 inline-flex items-center gap-2 rounded-full border border-pulse/25 bg-pulse/5 px-4 py-1.5 text-xs text-pulse">
-            <span className="relative flex h-2 w-2">
-              <span className="ping-dot absolute inline-flex h-full w-full rounded-full bg-pulse" />
-              <span className="relative inline-flex h-2 w-2 rounded-full bg-pulse" />
-            </span>
-            ATS scoring · job matching · tailored applications
-          </span>
-          <h1 className="max-w-3xl font-display text-[clamp(40px,6vw,68px)] font-bold leading-[1.02] tracking-[-0.035em]">
-            Your north star for the{" "}
-            <span className="text-gradient">job hunt</span>
-          </h1>
-          <p className="mt-6 max-w-xl text-base text-slate2 sm:text-lg">
-            Drop your resume, and CareerNorth scores it like an ATS, hunts the
-            best roles across every platform, and tailors every application to
-            get you shortlisted.
-          </p>
-          <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
-            <a
-              href="#drop"
-              className="rounded-lg bg-gradient-to-r from-pulse to-north px-5 py-2.5 text-sm font-semibold text-white shadow-[0_8px_24px_rgba(37,99,235,0.3)] transition-transform hover:-translate-y-0.5"
-            >
-              Score my resume now
-            </a>
-            <a
-              href="#how"
-              className="flex items-center gap-2 rounded-lg border border-line2 bg-card px-5 py-2.5 text-sm text-ink transition-colors hover:border-pulse/40"
-            >
-              <TerminalSquare className="h-4 w-4 text-pulse" />
-              How it works
-            </a>
-          </div>
-          <div className="mt-6 flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-xs text-faint">
-            {["Free", "Private per-account workspace", "ATS score in 30 seconds"].map((t) => (
-              <span key={t} className="flex items-center gap-1.5">
-                <Check className="h-3.5 w-3.5 text-[#16a34a]" /> {t}
-              </span>
-            ))}
-          </div>
-        </Reveal>
+      <section className="relative isolate -mt-16 overflow-hidden pt-16">
+        <div className="chart-grid pointer-events-none absolute inset-0 -z-20 [mask-image:radial-gradient(ellipse_at_70%_40%,black_30%,transparent_75%)]" />
+        <Contours className="pointer-events-none absolute -right-48 top-0 -z-20 hidden w-[820px] text-ink opacity-40 lg:block" />
+        <Terrain3D className="pointer-events-none absolute right-[-6%] top-16 -z-10 hidden h-[700px] w-[58%] [mask-image:linear-gradient(to_right,transparent,black_18%)] lg:block" />
 
-        <Reveal delay={150} className="mx-auto mt-10 max-w-2xl">
-          <div id="drop" className="relative">
-            {/* orbit decoration behind the dropzone */}
-            <OrbitalRings className="animate-spin-slow absolute -left-16 -top-14 -z-10 hidden h-48 w-48 opacity-60 md:block" />
-            <CrossDots className="absolute -right-6 -top-6 -z-10 h-10 w-10 text-pulse/40" />
-            <CrossDots className="absolute -bottom-5 -left-5 -z-10 h-8 w-8 text-north/40" />
+        <div className="mx-auto grid min-h-[calc(100svh-4rem)] max-w-6xl items-center gap-12 px-6 pb-16 pt-10 lg:grid-cols-[1.05fr_0.95fr]">
+          <div>
+            <p className="eyebrow fade-up flex items-center gap-2" style={{ ["--d" as string]: "0ms" }}>
+              <span className="relative flex h-2 w-2">
+                <span className="ping-dot absolute inline-flex h-full w-full rounded-full bg-sun" />
+                <span className="relative inline-flex h-2 w-2 rounded-full bg-sun" />
+              </span>
+              Live · 7 job boards + 40 career pages
+            </p>
+            <h1 className="mt-6 font-display text-[clamp(48px,7vw,92px)] font-bold leading-[0.92] tracking-[-0.055em] text-ink">
+              {["The", "job", "hunt,"].map((w, i) => (
+                <span key={w} className="rise mr-[0.22em]" style={{ ["--d" as string]: `${120 + i * 90}ms` }}>
+                  {w}
+                </span>
+              ))}
+              <br />
+              <span className="rise mr-[0.22em]" style={{ ["--d" as string]: "420ms" }}>
+                on
+              </span>
+              <span className="rise relative" style={{ ["--d" as string]: "510ms" }}>
+                autopilot.
+                <svg className="absolute -bottom-3 left-0 h-4 w-full overflow-visible" viewBox="0 0 200 14" preserveAspectRatio="none" aria-hidden>
+                  <path
+                    d="M2 9 C40 2, 70 13, 110 7 S170 3, 198 8"
+                    pathLength={1}
+                    className="draw"
+                    style={{ ["--d" as string]: "1100ms" }}
+                    stroke="#ff5a1f"
+                    strokeWidth="5"
+                    fill="none"
+                    strokeLinecap="round"
+                  />
+                </svg>
+              </span>
+            </h1>
+            <p className="fade-up mt-9 max-w-[520px] text-[17.5px] leading-relaxed text-slate2" style={{ ["--d" as string]: "800ms" }}>
+              CareerNorth writes your resume from your GitHub, LinkedIn and old CV, scouts matching roles, and prepares every
+              application. You check it and press Submit.
+            </p>
+            <div className="fade-up mt-9 flex flex-wrap items-center gap-3" style={{ ["--d" as string]: "950ms" }}>
+              <Link href={cta} className="btn-primary group px-6 py-3.5 text-[15px]">
+                {signedIn ? "Open your dashboard" : "Create your free account"}
+                <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
+              </Link>
+              {signedIn ? (
+                <a href="#how" className="btn-ghost px-6 py-3.5 text-[15px]">
+                  See how it works
+                </a>
+              ) : (
+                <Link href="/login" className="btn-ghost px-6 py-3.5 text-[15px]">
+                  Log in
+                </Link>
+              )}
+            </div>
+            <dl className="fade-up mt-12 grid max-w-lg grid-cols-3 border-y border-ink/80" style={{ ["--d" as string]: "1100ms" }}>
+              {(
+                [
+                  [40, "+", "career pages"],
+                  [7, "", "job boards"],
+                  [1, "", "click to fill a form"],
+                ] as const
+              ).map(([v, suf, l], i) => (
+                <div key={l} className={`py-4 ${i ? "border-l border-line2 pl-4" : ""}`}>
+                  <dt className="font-mono text-[28px] font-medium leading-none tracking-[-0.03em] text-ink">
+                    <CountUp to={v} suffix={suf} />
+                  </dt>
+                  <dd className="mt-2 font-mono text-[10.5px] uppercase tracking-[0.08em] text-faint">{l}</dd>
+                </div>
+              ))}
+            </dl>
+          </div>
+
+          {/* Readouts floating over the 3D terrain */}
+          <div className="relative hidden h-[560px] lg:block" aria-hidden>
+            <div className="fade-up absolute left-0 top-16 rounded-lg border border-ink/80 bg-card/90 px-3.5 py-2.5 shadow-[4px_4px_0_0_var(--color-ink)] backdrop-blur" style={{ ["--d" as string]: "1700ms" }}>
+              <p className="font-mono text-[10px] uppercase tracking-[0.1em] text-faint">Waypoint 02</p>
+              <p className="mt-0.5 text-[13px] font-medium text-ink">Roles ranked against your resume</p>
+            </div>
+            <div className="fade-up absolute bottom-24 right-6 rounded-lg border border-ink/80 bg-ink px-3.5 py-2.5 text-white shadow-[4px_4px_0_0_var(--color-sun)]" style={{ ["--d" as string]: "3300ms" }}>
+              <p className="font-mono text-[10px] uppercase tracking-[0.1em] text-sun">Summit</p>
+              <p className="mt-0.5 text-[13px] font-medium">You press Submit<span className="blink">_</span></p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Ticker */}
+      <section id="companies" aria-label="Companies" className="scroll-mt-20 border-y border-ink bg-ink py-4 text-white">
+        <div className="overflow-hidden [mask-image:linear-gradient(to_right,transparent,black_8%,black_92%,transparent)]">
+          <ul className="marquee gap-12 pr-12">
+            {[...COMPANIES, ...COMPANIES].map((c, i) => (
+              <li key={`${c}-${i}`} className="flex items-center gap-12 whitespace-nowrap font-display text-[22px] font-semibold tracking-[-0.03em] text-white/80">
+                {c}
+                <span className="h-1.5 w-1.5 rotate-45 bg-sun" aria-hidden />
+              </li>
+            ))}
+          </ul>
+        </div>
+        <p className="mt-3 text-center font-mono text-[10.5px] uppercase tracking-[0.12em] text-white/45">
+          Live openings from these career pages · plus {BOARDS.join(" · ")}
+        </p>
+      </section>
+
+      {/* Try it */}
+      <section className="mx-auto grid max-w-6xl items-center gap-12 px-6 py-24 lg:grid-cols-[0.9fr_1.1fr]">
+        <Reveal>
+          <p className="eyebrow">00 · Try it now</p>
+          <h2 className="mt-3 font-display text-[clamp(32px,4.4vw,52px)] leading-[1.02]">
+            Drop a resume. Get your score in seconds.
+          </h2>
+          <p className="mt-4 max-w-md text-[15.5px] leading-relaxed text-slate2">
+            See exactly what an applicant tracking system sees, with a list of fixes ranked by how many points they&apos;re worth.
+          </p>
+          <ul className="mt-6 space-y-2.5 text-[14px] text-slate2">
+            {["ATS score with a list of specific fixes", "Roles ranked by how well you fit", "A tailored kit for each application"].map((t) => (
+              <li key={t} className="flex items-start gap-2.5">
+                <Check className="mt-0.5 h-4 w-4 shrink-0 text-pulse" /> {t}
+              </li>
+            ))}
+          </ul>
+        </Reveal>
+        <Reveal delay={120}>
+          <div id="drop">
             <HeroDropzone />
           </div>
         </Reveal>
       </section>
 
-      {/* Product preview */}
-      <section className="relative z-10 mx-auto max-w-6xl px-6 pb-20">
+      {/* Product shot */}
+      <section className="mx-auto max-w-6xl px-6">
         <Reveal>
-          <div className="mx-auto max-w-2xl text-center">
-            <p className="eyebrow">// the dashboard</p>
-            <h2 className="mt-3 font-display text-3xl font-bold tracking-tight sm:text-4xl">
-              One screen for the whole hunt
-            </h2>
-            <p className="mt-3 text-sm text-slate2 sm:text-base">
-              Your ATS score, best-fit roles, tailored drafts and pipeline — all
-              wired together so every next step is obvious.
-            </p>
-          </div>
-        </Reveal>
-
-        <Reveal delay={120} className="relative mx-auto mt-12 max-w-4xl">
-          {/* orbit decor */}
-          <OrbitalRings className="animate-spin-slower absolute -left-24 top-1/2 hidden h-72 w-72 -translate-y-1/2 opacity-40 lg:block" />
-          <CrossDots className="absolute -right-10 -top-8 hidden h-12 w-12 text-pulse/30 lg:block" />
-          <CrossDots className="absolute -bottom-6 right-24 hidden h-9 w-9 text-pulse/30 lg:block" />
-          <HeroVisual />
-        </Reveal>
-
-        {/* Stats */}
-        <Reveal delay={200} className="mt-16 grid grid-cols-2 gap-6 border-t border-line pt-10 sm:grid-cols-4">
-          {[
-            ["0-100", "ATS score"],
-            ["12+", "platforms searched"],
-            ["30s", "to first score"],
-            ["100%", "tailored per role"],
-          ].map(([v, l]) => (
-            <div key={l} className="text-center">
-              <div className="font-display text-3xl font-bold tracking-tight">
-                <span className="text-gradient">{v}</span>
-              </div>
-              <div className="mt-1 text-xs uppercase tracking-[0.18em] text-faint">{l}</div>
-            </div>
-          ))}
+          <Screenshot src="/screens/overview.png" alt="CareerNorth dashboard overview with Autopilot" priority />
         </Reveal>
       </section>
 
-      {/* Features */}
-      <section id="features" className="relative z-10 mx-auto max-w-6xl px-6 py-20">
-        <Reveal>
-          <p className="eyebrow">// features</p>
-          <h2 className="mt-3 max-w-xl font-display text-3xl font-bold tracking-tight sm:text-4xl">
-            Built to get you shortlisted, not just to apply
-          </h2>
-        </Reveal>
-        <div className="mt-12 grid gap-6 sm:grid-cols-2 lg:gap-8">
-          {FEATURES.map((f, i) => (
-            <Reveal key={f.title} delay={i * 80}>
-              <FeatureCard
-                feature={{
-                  key: f.key,
-                  title: f.title,
-                  body: f.body,
-                }}
-                index={i}
-              />
-            </Reveal>
-          ))}
+      {/* Autopilot */}
+      <section id="autopilot" className="scroll-mt-16">
+        <div className="mx-auto max-w-6xl px-6 py-28">
+          <div className="max-w-2xl">
+            <p className="eyebrow">01 · Autopilot</p>
+            <h2 className="mt-3 font-display text-[clamp(32px,4.4vw,52px)] leading-[1.02]">
+              Five waypoints between you and the interview.
+            </h2>
+            <p className="mt-4 max-w-xl text-[15.5px] leading-relaxed text-slate2">
+              Turn it on once. Every few hours it runs the whole route on its own and lines up applications that are ready to send.
+            </p>
+          </div>
+          <div className="mt-16">
+            <AutopilotRoute />
+          </div>
         </div>
       </section>
 
       {/* How it works */}
-      <section id="how" className="relative z-10 mx-auto max-w-6xl px-6 py-20">
-        <Reveal>
-          <p className="eyebrow">// how it works</p>
-          <h2 className="mt-3 max-w-xl font-display text-3xl font-bold tracking-tight sm:text-4xl">
-            From resume to ranked applications in four steps
-          </h2>
-        </Reveal>
-        <div className="relative mt-12">
-          {/* connector line (desktop) */}
-          <ConnectorDots className="animate-dash absolute left-[12%] right-[12%] top-10 hidden md:block" />
-          <div className="grid gap-5 md:grid-cols-4">
+      <section id="how" className="scroll-mt-16 border-t border-line bg-card">
+        <div className="mx-auto max-w-6xl px-6 py-20">
+          <div className="max-w-2xl">
+            <p className="eyebrow">02 · How it works</p>
+            <h2 className="mt-2 font-serif text-[clamp(30px,4vw,44px)] leading-tight">
+              From a resume to a sent application, without switching tabs.
+            </h2>
+          </div>
+
+          <div className="mt-16 space-y-24">
             {STEPS.map((s, i) => (
-              <Reveal key={s.n} delay={i * 100}>
-                <div className="group relative flex h-full flex-col rounded-2xl border border-line bg-card/60 p-6 transition-all duration-300 hover:-translate-y-1 hover:border-pulse/30 hover:bg-card hover:shadow-[0_14px_34px_rgba(16,24,40,0.08)]">
-                  <div className="relative mb-5 inline-flex">
-                    <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-pulse/15 to-north/15 text-pulse ring-1 ring-pulse/15 transition-transform duration-300 group-hover:scale-105">
-                      <s.icon className="h-6 w-6" />
+              <Reveal key={s.n}>
+                <div className={`grid items-center gap-10 lg:grid-cols-[0.8fr_1.2fr] ${i % 2 ? "lg:[&>*:first-child]:order-2" : ""}`}>
+                  <div>
+                    <span className="font-mono text-[13px] font-medium text-pulse">
+                      {s.n.padStart(2, "0")} <span className="text-line2">/ 04</span>
                     </span>
-                    <span className="absolute -right-2 -top-2 flex h-6 min-w-6 items-center justify-center rounded-full bg-gradient-to-br from-pulse to-north px-1.5 font-mono text-[10px] font-bold text-white shadow-[0_4px_12px_rgba(37,99,235,0.35)]">
-                      {s.n}
-                    </span>
+                    <h3 className="mt-4 font-display text-[30px] leading-[1.1]">{s.title}</h3>
+                    <p className="mt-3 text-[15px] leading-relaxed text-slate2">{s.body}</p>
+                    <ul className="mt-5 space-y-2 border-l-2 border-sun pl-4 text-[14px] text-slate2">
+                      {s.points.map((p) => (
+                        <li key={p}>{p}</li>
+                      ))}
+                    </ul>
                   </div>
-                  <h3 className="font-display text-base font-semibold tracking-tight">{s.title}</h3>
-                  <p className="mt-2 text-sm leading-relaxed text-slate2">{s.body}</p>
+                  <Screenshot src={s.img} alt={s.alt} />
                 </div>
               </Reveal>
             ))}
           </div>
         </div>
-
-        {/* CLI note */}
-        <Reveal delay={120}>
-          <div className="mt-10 rounded-2xl border border-line bg-card/60 p-6">
-            <div className="flex flex-wrap items-center gap-3">
-              <TerminalSquare className="h-5 w-5 text-pulse" />
-              <p className="text-sm text-slate2">
-                Prefer the terminal? CareerNorth ships a full CLI too —
-                <code className="mx-1 rounded bg-bg2 px-1.5 py-0.5 font-mono text-xs text-pulse">
-                  careernorth resume analyze resume.txt
-                </code>
-              </p>
-              <span className="ml-auto flex items-center gap-1.5 text-xs text-faint">
-                <Star className="h-3.5 w-3.5 text-pulse" /> same engine, both frontends
-              </span>
-            </div>
-          </div>
-        </Reveal>
       </section>
 
-      {/* Platforms strip */}
-      <section className="relative z-10 mx-auto max-w-6xl px-6 py-6 pb-20">
-        <Reveal>
-          <div className="rounded-2xl border border-line bg-card/50 p-8">
-            <div className="flex items-center justify-center gap-2 text-xs text-faint">
-              <span className="relative flex h-2 w-2">
-                <span className="ping-dot absolute inline-flex h-full w-full rounded-full bg-north" />
-                <span className="relative inline-flex h-2 w-2 rounded-full bg-north" />
-              </span>
-              Live search across 12 platforms
+      {/* What it does and doesn't */}
+      <section className="border-t border-line">
+        <div className="mx-auto grid max-w-6xl gap-10 px-6 py-20 md:grid-cols-2">
+          <div>
+            <p className="eyebrow">03 · Straight answers</p>
+            <h2 className="mt-2 font-serif text-[clamp(28px,3.6vw,40px)] leading-tight">What CareerNorth does, and what it won&apos;t.</h2>
+            <p className="mt-4 max-w-md text-[15px] leading-relaxed text-slate2">
+              Tools that promise to blast your resume to hundreds of jobs get you filtered as spam. This one helps you send fewer,
+              better applications.
+            </p>
+          </div>
+          <div className="grid gap-px overflow-hidden rounded-xl border border-line bg-line sm:grid-cols-2">
+            <div className="bg-card p-6">
+              <p className="text-sm font-medium text-ink">It does</p>
+              <ul className="mt-4 space-y-3 text-[14px] text-slate2">
+                {["Build your resume from GitHub and LinkedIn", "Find and rank roles on autopilot", "Tailor the resume for each role", "Fill application forms in one click", "Track every application"].map((t) => (
+                  <li key={t} className="flex gap-2.5">
+                    <Check className="mt-0.5 h-4 w-4 shrink-0 text-pulse" /> {t}
+                  </li>
+                ))}
+              </ul>
             </div>
-            <div className="mt-6 flex flex-wrap items-center justify-center gap-2">
-              {[
-                "LinkedIn",
-                "Naukri",
-                "Indeed",
-                "Glassdoor",
-                "Cutshort",
-                "Wellfound",
-                "Instahyre",
-                "Y Combinator",
-                "Remote OK",
-                "FlexJobs",
-                "Hired",
-                "Google",
-              ].map((p) => (
-                <span
-                  key={p}
-                  className="flex items-center gap-1.5 rounded-full border border-line bg-card px-3 py-1.5 text-xs text-slate2 transition-colors hover:border-pulse/40 hover:text-ink"
-                >
-                  <span className="h-1.5 w-1.5 rounded-full bg-gradient-to-br from-pulse to-north" />
-                  {p}
-                </span>
-              ))}
+            <div className="bg-card p-6">
+              <p className="text-sm font-medium text-ink">It won&apos;t</p>
+              <ul className="mt-4 space-y-3 text-[14px] text-slate2">
+                {["Press Submit behind your back", "Ask for your job-site passwords", "Invent experience or numbers", "Sell or share your data"].map((t) => (
+                  <li key={t} className="flex gap-2.5">
+                    <Minus className="mt-0.5 h-4 w-4 shrink-0 text-faint" /> {t}
+                  </li>
+                ))}
+              </ul>
             </div>
           </div>
-        </Reveal>
+        </div>
+      </section>
+
+      {/* FAQ */}
+      <section id="faq" className="scroll-mt-16 border-t border-line bg-card">
+        <div className="mx-auto grid max-w-6xl gap-10 px-6 py-20 md:grid-cols-[0.7fr_1.3fr]">
+          <h2 className="font-serif text-[clamp(28px,3.6vw,40px)] leading-tight">Questions people ask</h2>
+          <div className="divide-y divide-line border-y border-line">
+            {FAQ.map((f) => (
+              <details key={f.q} className="group py-5">
+                <summary className="flex cursor-pointer list-none items-center justify-between gap-6 text-[15.5px] font-medium text-ink">
+                  {f.q}
+                  <span className="text-xl font-light text-faint transition-transform group-open:rotate-45">+</span>
+                </summary>
+                <p className="mt-3 max-w-2xl text-[14.5px] leading-relaxed text-slate2">{f.a}</p>
+              </details>
+            ))}
+          </div>
+        </div>
       </section>
 
       {/* CTA */}
-      <section className="relative z-10 mx-auto max-w-6xl px-6 pb-24 pt-10">
-        <Reveal>
-          <div className="gradient-border relative overflow-hidden rounded-3xl bg-card px-8 py-16 text-center shadow-[var(--shadow-card)]">
-            <div className="glow-blob left-[15%] top-[-30%] h-[240px] w-[240px] bg-pulse/20" />
-            <div className="glow-blob bottom-[-40%] right-[15%] h-[240px] w-[240px] bg-north/20" />
-            <Sparkle className="animate-float absolute left-[12%] top-8 h-6 w-6 text-pulse/40" />
-            <Sparkle className="animate-float-slow absolute right-[16%] bottom-10 h-5 w-5 text-pulse/40" />
-            <CrossDots className="absolute right-[8%] top-8 h-10 w-10 text-north/25" />
-            <h2 className="relative font-display text-3xl font-bold tracking-tight sm:text-4xl">
-              Ready to find your <span className="text-gradient">true north</span>?
-            </h2>
-            <p className="relative mx-auto mt-4 max-w-md text-sm text-slate2">
-              Add your resume, score it like an ATS, and build a tailored pipeline toward your next offer.
-            </p>
-            <div className="relative mt-8 flex flex-wrap items-center justify-center gap-3">
-              <Link
-                href={signedIn ? "/app" : "/login"}
-                className="inline-flex items-center gap-2 rounded-lg bg-gradient-to-r from-pulse to-north px-6 py-3 text-sm font-semibold text-white shadow-[0_8px_24px_rgba(37,99,235,0.3)] transition-transform hover:-translate-y-0.5"
-              >
-                {signedIn ? "Open CareerNorth" : "Get started"} <ArrowRight className="h-4 w-4" />
-              </Link>
-              <a
-                href="#drop"
-                className="inline-flex items-center gap-2 rounded-lg border border-line2 bg-card px-6 py-3 text-sm font-medium text-ink transition-colors hover:border-pulse/40"
-              >
-                <CloudUpload className="h-4 w-4 text-pulse" /> Try the sample resume
-              </a>
+      <section className="border-t border-line">
+        <div className="mx-auto max-w-6xl px-6 py-20">
+          <div className="relative flex min-h-[380px] flex-col items-start justify-center gap-8 overflow-hidden rounded-xl bg-north px-8 py-14 text-white md:px-12">
+            <Terrain3D tone="dark" className="pointer-events-none absolute -right-10 top-1/2 hidden h-[440px] w-[560px] -translate-y-1/2 md:block" />
+            <div>
+              <h2 className="relative font-display text-[clamp(30px,4vw,46px)] leading-[1.05]">Point your job search north.</h2>
+              <p className="relative mt-3 text-[15px] text-white/65">Connect your GitHub and see your first matches in about a minute.</p>
             </div>
-            <div className="relative mt-6 flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-xs text-faint">
-              {[
-                ["Free", "No card"],
-                ["Private", "Your data stays with you"],
-                ["30s", "To your first ATS score"],
-              ].map(([k, v]) => (
-                <span key={k} className="flex items-center gap-1.5">
-                  <span className="font-semibold text-ink">{k}</span> · {v}
-                </span>
-              ))}
-            </div>
+            <Link href={cta} className="btn-primary group relative shrink-0 px-6 py-3.5 text-[15px]">
+              {signedIn ? "Open your dashboard" : "Create your free account"}{" "}
+              <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
+            </Link>
           </div>
-        </Reveal>
+        </div>
       </section>
 
-      {/* Footer */}
-      <footer className="relative z-10 border-t border-line">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-6 py-8 text-xs text-faint">
-          <div className="flex items-center gap-2">
-            <LogoMark size={24} />
-            <span className="font-display font-semibold text-ink">
-              Career<span className="text-gradient">North</span>
-            </span>
-          </div>
-          <span>ATS scoring · job matching · tailored applications</span>
-          <span>Built by Vishal — a portfolio project</span>
+      <footer className="overflow-hidden border-t border-ink">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-6 px-6 py-10 text-[13px] text-slate2">
+          <Logo size={26} />
+          <nav className="flex flex-wrap gap-6">
+            <a href="#how" className="hover:text-ink">How it works</a>
+            <a href="#autopilot" className="hover:text-ink">Autopilot</a>
+            <a href="#faq" className="hover:text-ink">Questions</a>
+            <Link href="/login" className="hover:text-ink">Log in</Link>
+            <Link href="/signup" className="hover:text-ink">Sign up</Link>
+          </nav>
+          <p className="font-mono text-[11px] uppercase tracking-[0.1em] text-faint">© {new Date().getFullYear()} CareerNorth</p>
         </div>
+        <p
+          aria-hidden
+          className="select-none whitespace-nowrap text-center font-display text-[clamp(64px,17vw,250px)] font-extrabold leading-[0.78] tracking-[-0.07em] text-transparent [-webkit-text-stroke:1.5px_var(--color-line2)]"
+        >
+          careernorth
+        </p>
       </footer>
     </main>
   );

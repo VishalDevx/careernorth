@@ -17,7 +17,25 @@ function upsertEnv(envPath: string, url: string) {
   }
 }
 
+/**
+ * Local-development helper only: it writes .env.local and runs `prisma db push`
+ * against a URL the caller supplies. Exposed in production, anyone could point
+ * the server at their own database, so it is disabled there and limited to
+ * requests from this machine.
+ */
+function isAllowed(req: Request): boolean {
+  if (process.env.NODE_ENV === "production" && process.env.ALLOW_DB_SETUP !== "true") return false;
+  const host = (req.headers.get("host") ?? "").replace(/:\d+$/, "").toLowerCase();
+  return host === "localhost" || host === "127.0.0.1" || host === "[::1]";
+}
+
 export async function POST(req: Request) {
+  if (!isAllowed(req)) {
+    return NextResponse.json(
+      { error: "Database setup from the browser is only available on localhost in development. Set DATABASE_URL on the server instead." },
+      { status: 403 },
+    );
+  }
   try {
     let url = "";
     try {
@@ -40,11 +58,17 @@ export async function POST(req: Request) {
       );
     }
 
-    writeFileSync(URL_PATH, url, "utf8");
-    upsertEnv(ENV_PATH, url);
-
-    const prismaBin = path.join(process.cwd(), "node_modules", ".bin", "prisma");
-    const res = spawnSync(prismaBin, ["db", "push", "--skip-generate"], {
+    const prismaBin = path.join(
+      process.cwd(),
+      "node_modules",
+      ".bin",
+      process.platform === "win32" ? "prisma.cmd" : "prisma",
+    );
+    // Windows needs a shell for the .cmd shim; pass one quoted command string
+    // because project folders often contain spaces.
+    const isWin = process.platform === "win32";
+    const res = spawnSync(isWin ? `"${prismaBin}" db push --skip-generate` : prismaBin, isWin ? [] : ["db", "push", "--skip-generate"], {
+      shell: isWin,
       cwd: process.cwd(),
       env: { ...process.env, DATABASE_URL: url },
       encoding: "utf8",
@@ -63,6 +87,12 @@ export async function POST(req: Request) {
         { status: 400 },
       );
     }
+
+    // Persist only once the database actually accepted the schema, so a typo
+    // doesn't leave the app pointing at an unreachable server.
+    writeFileSync(URL_PATH, url, "utf8");
+    upsertEnv(ENV_PATH, url);
+    process.env.DATABASE_URL = url;
 
     return NextResponse.json({
       ok: true,

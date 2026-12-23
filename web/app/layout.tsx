@@ -1,32 +1,21 @@
 import type { Metadata } from "next";
-import { Inter, Space_Grotesk, JetBrains_Mono } from "next/font/google";
+// Fonts ship with the app (no build-time download from Google Fonts).
+import { GeistSans } from "geist/font/sans";
+import { GeistMono } from "geist/font/mono";
+import "@fontsource-variable/bricolage-grotesque/index.css";
 import "./globals.css";
 import Providers from "./Providers";
 
-const inter = Inter({ subsets: ["latin"], variable: "--font-inter" });
-const spaceGrotesk = Space_Grotesk({
-  subsets: ["latin"],
-  variable: "--font-space-grotesk",
-});
-const jetbrains = JetBrains_Mono({
-  subsets: ["latin"],
-  variable: "--font-jetbrains",
-});
-
 export const metadata: Metadata = {
-  title: "CareerNorth — your north star for the job hunt",
+  title: "CareerNorth: find, tailor and apply in one place",
   description:
-    "Drag in your resume, get an ATS score, and let CareerNorth match you to the best jobs, tailor every application, and maximize your shortlist odds.",
+    "Score your resume like an ATS, search job boards and company career pages, and apply with a tailored resume, cover letter and pre-written form answers.",
 };
 
-export default function RootLayout({
-  children,
-}: Readonly<{ children: React.ReactNode }>) {
+export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en">
-      <body
-        className={`${inter.variable} ${spaceGrotesk.variable} ${jetbrains.variable} font-sans antialiased`}
-      >
+    <html lang="en" className={`${GeistSans.variable} ${GeistMono.variable}`}>
+      <body className="font-sans antialiased">
         <Providers>{children}</Providers>
       </body>
     </html>

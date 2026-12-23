@@ -11,14 +11,17 @@ import {
   Sparkles,
 } from "lucide-react";
 import { useDashboard } from "./Dashboard";
+import AutopilotCard from "./AutopilotCard";
 import ScoreRing from "./ScoreRing";
+import { followUpDue, funnel } from "@core/tracker/followup";
 import { Heading, Card, EmptyState, VerdictBadge } from "./shared";
 import type { Tab } from "./types";
+import { byFit } from "./rank";
 
 export default function OverviewTab({ onNavigate }: { onNavigate: (t: Tab) => void }) {
   const { profile, parsed, baseReport, jobs, tracker, resumes } = useDashboard();
 
-  const ranked = [...jobs].sort((a, b) => (b.fit?.score ?? 0) - (a.fit?.score ?? 0));
+  const ranked = [...jobs].sort(byFit);
   const best = ranked[0] ?? null;
   const hasResume = Boolean(parsed && baseReport);
 
@@ -40,25 +43,25 @@ export default function OverviewTab({ onNavigate }: { onNavigate: (t: Tab) => vo
     },
   ];
 
-  const statusCounts = {
-    applied: tracker.filter((t) => t.status === "applied").length,
-    interview: tracker.filter((t) => t.status === "interview").length,
-    offer: tracker.filter((t) => t.status === "offer").length,
-  };
+  // Cumulative: an offer also counts as an interview and an application.
+  const f = funnel(tracker);
+  const nudges = tracker.filter((t) => followUpDue(t)).length;
 
   const topSkills = parsed?.skills.slice(0, 14) ?? [];
 
   return (
     <div>
       <Heading
-        eyebrow="// overview"
+        eyebrow="Overview"
         title={`Welcome back, ${profile.name.split(" ")[0] || "there"}`}
         sub={
           profile.targetRole
-            ? `Your mission: land a ${profile.targetRole} role. Here's where you stand.`
+            ? `Targeting ${profile.targetRole} roles. Here's where things stand.`
             : "Complete your profile to get role-matched insights."
         }
       />
+
+      <AutopilotCard />
 
       {/* Stats row */}
       <div className="grid gap-4 sm:grid-cols-3">
@@ -66,13 +69,13 @@ export default function OverviewTab({ onNavigate }: { onNavigate: (t: Tab) => vo
           <button
             key={s.label}
             onClick={s.action}
-            className="group flex items-center justify-between rounded-2xl border border-line bg-card p-4 text-left transition-all hover:-translate-y-0.5 hover:border-pulse/30 hover:shadow-[var(--shadow-card)]"
+            className="group flex items-center justify-between rounded-2xl border border-line bg-card p-4 text-left transition-all hover:border-pulse/30 hover:"
           >
             <div>
-              <div className="font-display text-3xl font-bold tracking-tight">
+              <div className="font-serif text-[36px] leading-none">
                 <span className="text-gradient">{s.value}</span>
               </div>
-              <div className="mt-0.5 text-xs uppercase tracking-[0.16em] text-faint">{s.label}</div>
+              <div className="mt-0.5 text-xs text-faint">{s.label}</div>
             </div>
             <ArrowRight className="h-4 w-4 text-faint transition-transform group-hover:translate-x-0.5 group-hover:text-pulse" />
           </button>
@@ -108,7 +111,7 @@ export default function OverviewTab({ onNavigate }: { onNavigate: (t: Tab) => vo
                     </div>
                     <div className="h-1.5 overflow-hidden rounded-full bg-line">
                       <div
-                        className="h-full rounded-full bg-gradient-to-r from-pulse to-north"
+                        className="h-full rounded-full bg-pulse"
                         style={{ width: `${pct * 100}%` }}
                       />
                     </div>
@@ -123,7 +126,7 @@ export default function OverviewTab({ onNavigate }: { onNavigate: (t: Tab) => vo
             <Card>
               <div className="flex items-center gap-2">
                 <Target className="h-4 w-4 text-pulse" />
-                <p className="eyebrow">// best match right now</p>
+                <p className="eyebrow">Best match right now</p>
               </div>
               {best ? (
                 <div className="mt-3">
@@ -136,12 +139,12 @@ export default function OverviewTab({ onNavigate }: { onNavigate: (t: Tab) => vo
                   </div>
                   <div className="mt-3 flex flex-wrap gap-2">
                     {best.fit?.matchedSkills.slice(0, 6).map((s) => (
-                      <span key={s} className="rounded-md bg-pulse/10 px-2 py-1 font-mono text-[11px] text-pulse">
+                      <span key={s} className="rounded-md bg-pulse/10 px-2 py-1 text-[12px] text-pulse">
                         {s}
                       </span>
                     ))}
                     {best.fit?.keyGaps.slice(0, 3).map((s) => (
-                      <span key={s} className="rounded-md bg-bg2 px-2 py-1 font-mono text-[11px] text-faint line-through">
+                      <span key={s} className="rounded-md bg-bg2 px-2 py-1 text-[12px] text-faint line-through">
                         {s}
                       </span>
                     ))}
@@ -167,22 +170,36 @@ export default function OverviewTab({ onNavigate }: { onNavigate: (t: Tab) => vo
             <Card>
               <div className="flex items-center gap-2">
                 <TrendingUp className="h-4 w-4 text-north" />
-                <p className="eyebrow">// pipeline</p>
+                <p className="eyebrow">Funnel</p>
+                {f.applied > 0 && (
+                  <span className="ml-auto font-mono text-[11px] text-slate2">{f.responseRate}% reach interview</span>
+                )}
               </div>
-              <div className="mt-3 grid grid-cols-3 gap-3 text-center">
-                {[
-                  ["Applied", statusCounts.applied, "#3b82f6"],
-                  ["Interviews", statusCounts.interview, "#2563eb"],
-                  ["Offers", statusCounts.offer, "#16a34a"],
-                ].map(([label, n, color]) => (
-                  <div key={label as string} className="rounded-xl bg-bg2 py-3">
-                    <div className="font-display text-2xl font-bold" style={{ color: color as string }}>
-                      {n as number}
+              <div className="mt-4 space-y-2.5">
+                {(
+                  [
+                    ["Applied", f.applied, "bg-ink"],
+                    ["Interviews", f.interviews, "bg-pulse"],
+                    ["Offers", f.offers, "bg-sun"],
+                  ] as const
+                ).map(([label, n, bar]) => (
+                  <div key={label} className="grid grid-cols-[84px_1fr_32px] items-center gap-3">
+                    <span className="text-[12.5px] text-slate2">{label}</span>
+                    <div className="h-2.5 overflow-hidden rounded-full bg-bg2">
+                      <div
+                        className={`h-full rounded-full ${bar} transition-[width] duration-700`}
+                        style={{ width: `${f.applied ? Math.max(n ? 4 : 0, (n / f.applied) * 100) : 0}%` }}
+                      />
                     </div>
-                    <div className="mt-0.5 text-[10px] uppercase tracking-widest text-faint">{label as string}</div>
+                    <span className="text-right font-mono text-[13px] text-ink">{n}</span>
                   </div>
                 ))}
               </div>
+              {nudges > 0 && (
+                <p className="mt-3 rounded-lg bg-pulse/10 px-3 py-2 text-[12.5px] text-ink">
+                  {nudges} application{nudges > 1 ? "s are" : " is"} ready for a follow-up.
+                </p>
+              )}
               <button
                 onClick={() => onNavigate("tracker")}
                 className="mt-3 inline-flex items-center gap-1.5 text-sm font-medium text-north hover:underline"
@@ -195,17 +212,17 @@ export default function OverviewTab({ onNavigate }: { onNavigate: (t: Tab) => vo
             <Card>
               <div className="flex items-center gap-2">
                 <Layers className="h-4 w-4 text-pulse" />
-                <p className="eyebrow">// your stack</p>
+                <p className="eyebrow">Your stack</p>
               </div>
               {topSkills.length > 0 ? (
                 <div className="mt-3 flex flex-wrap gap-2">
                   {topSkills.map((s) => (
-                    <span key={s} className="rounded-md border border-line bg-bg2 px-2.5 py-1 font-mono text-[11px] text-ink">
+                    <span key={s} className="rounded-md border border-line bg-bg2 px-2.5 py-1 text-[12px] text-ink">
                       {s}
                     </span>
                   ))}
                   {parsed!.skills.length > topSkills.length && (
-                    <span className="px-2 py-1 font-mono text-[11px] text-faint">
+                    <span className="px-2 py-1 text-[12px] text-faint">
                       +{parsed!.skills.length - topSkills.length} more
                     </span>
                   )}
@@ -223,7 +240,7 @@ export default function OverviewTab({ onNavigate }: { onNavigate: (t: Tab) => vo
         <Card className="mt-6">
           <div className="flex items-center gap-2">
             <Sparkles className="h-4 w-4 text-pulse" />
-            <p className="eyebrow">// quick wins to raise your score</p>
+            <p className="eyebrow">Quick wins to raise your score</p>
           </div>
           <ul className="mt-3 grid gap-2 md:grid-cols-2">
             {baseReport.improvements.slice(0, 4).map((imp, i) => (

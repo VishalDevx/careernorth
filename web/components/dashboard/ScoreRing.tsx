@@ -4,29 +4,29 @@ export default function ScoreRing({ value }: { value: number }) {
   const radius = 56;
   const circumference = 2 * Math.PI * radius;
   const offset = circumference - (value / 100) * circumference;
-  const grade = value >= 85 ? "Excellent" : value >= 70 ? "Good" : value >= 50 ? "Fair" : "Weak";
-  const color = value >= 85 ? "#2563eb" : value >= 70 ? "#3b82f6" : value >= 50 ? "#f59e0b" : "#dc2626";
+  const grade = value >= 85 ? "Excellent" : value >= 70 ? "Good" : value >= 50 ? "Fair" : "Needs work";
+  const color = value >= 70 ? "#1d7a4e" : value >= 50 ? "#cc3d08" : "#c0262d";
 
   return (
     <div className="relative flex h-40 w-40 items-center justify-center">
-      <svg className="h-40 w-40 -rotate-90" viewBox="0 0 128 128">
-        <circle cx="64" cy="64" r={radius} fill="none" stroke="#222" strokeWidth="8" />
+      <svg className="h-40 w-40 -rotate-90" viewBox="0 0 128 128" aria-hidden>
+        <circle cx="64" cy="64" r={radius} fill="none" stroke="#e9e9e4" strokeWidth="7" />
         <circle
           cx="64"
           cy="64"
           r={radius}
           fill="none"
           stroke={color}
-          strokeWidth="8"
+          strokeWidth="7"
           strokeLinecap="round"
           strokeDasharray={circumference}
           strokeDashoffset={offset}
-          style={{ transition: "stroke-dashoffset 1s cubic-bezier(0.22,1,0.36,1)" }}
+          style={{ transition: "stroke-dashoffset 0.8s ease" }}
         />
       </svg>
       <div className="absolute inset-0 flex flex-col items-center justify-center">
-        <span className="font-display text-4xl font-bold tracking-tight">{value}</span>
-        <span className="mt-0.5 text-xs uppercase tracking-[0.18em]" style={{ color }}>
+        <span className="font-serif text-[44px] leading-none">{value}</span>
+        <span className="mt-1.5 text-[12px] font-medium" style={{ color }}>
           {grade}
         </span>
       </div>

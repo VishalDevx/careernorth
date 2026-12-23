@@ -28,7 +28,7 @@ export function isDbConfigured(): boolean {
 export function getPrisma(): PrismaClient {
   const url = resolveDbUrl();
   if (!url) {
-    throw new Error("DATABASE_URL is not configured. Connect a database in the UI or add it to web/.env.local.");
+    throw new Error("DATABASE_URL is not configured. Connect a database in the UI or add it to web/.env.");
   }
   if (!globalForPrisma.prisma) {
     globalForPrisma.prisma = new PrismaClient({ datasources: { db: { url } } });

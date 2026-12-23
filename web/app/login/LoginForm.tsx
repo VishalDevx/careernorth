@@ -4,16 +4,19 @@ import { useState, Suspense } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { signIn } from "next-auth/react";
-import { LogoMark } from "@/components/Logo";
+import Logo, { LogoMark } from "@/components/Logo";
 import {
+  Check,
   Loader2,
   ArrowRight,
-  Sparkles,
-  ShieldCheck,
-  Zap,
   KeyRound,
   UserPlus,
+  Eye,
+  EyeOff,
+  ShieldCheck,
 } from "lucide-react";
+import { passwordProblem, passwordStrength } from "@/lib/password-rules";
+import Terrain3D from "@/components/Terrain3D";
 
 function GoogleIcon() {
   return (
@@ -55,21 +58,77 @@ function LinkedInIcon() {
 }
 
 const inputCls =
-  "w-full rounded-lg border border-line bg-bg2 px-3.5 py-2.5 text-sm outline-none placeholder:text-faint focus:border-pulse/50";
+  "w-full rounded-lg border border-line2 bg-card px-3.5 py-2.5 text-sm outline-none placeholder:text-faint focus:border-pulse focus:ring-2 focus:ring-pulse/15";
 
-function LoginForm({
-  configured,
-  dbConfigured,
-}: {
+interface FormProps {
   configured: { google: boolean; github: boolean; linkedin: boolean };
   dbConfigured: boolean;
+  dbSetupAllowed: boolean;
+  demoAvailable: boolean;
+  initialAuthMode?: "signin" | "signup";
+}
+
+const STRENGTH = [
+  { label: "Too weak", cls: "bg-cyber" },
+  { label: "Weak", cls: "bg-cyber" },
+  { label: "Fair", cls: "bg-amber-500" },
+  { label: "Good", cls: "bg-emerald-600" },
+  { label: "Strong", cls: "bg-emerald-600" },
+];
+
+function PasswordInput({
+  value,
+  onChange,
+  placeholder,
+  autoComplete,
+}: {
+  value: string;
+  onChange: (v: string) => void;
+  placeholder: string;
+  autoComplete: "current-password" | "new-password";
 }) {
+  const [show, setShow] = useState(false);
+  return (
+    <div className="relative">
+      <input
+        type={show ? "text" : "password"}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        placeholder={placeholder}
+        autoComplete={autoComplete}
+        required
+        maxLength={128}
+        className={`${inputCls} pr-11`}
+      />
+      <button
+        type="button"
+        onClick={() => setShow((v) => !v)}
+        className="absolute inset-y-0 right-0 flex w-11 items-center justify-center text-faint hover:text-ink"
+        aria-label={show ? "Hide password" : "Show password"}
+      >
+        {show ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+      </button>
+    </div>
+  );
+}
+
+function LoginForm({ configured, dbConfigured, dbSetupAllowed, demoAvailable, initialAuthMode = "signin" }: FormProps) {
   const router = useRouter();
   const params = useSearchParams();
-  const next = params.get("next") ?? "/app";
+  // Only allow same-site paths, never "//evil.com" or "https://…" (open redirect).
+  const rawNext = params.get("next") ?? "/app";
+  const next = rawNext.startsWith("/") && !rawNext.startsWith("//") ? rawNext : "/app";
 
-  const [mode, setMode] = useState<"password" | "demo">("password");
-  const [authMode, setAuthMode] = useState<"signin" | "signup">("signin");
+  // Without a database, password accounts can't work — start on the demo tab.
+  const [mode, setMode] = useState<"password" | "demo">(dbConfigured || !demoAvailable ? "password" : "demo");
+  const [authMode, setAuthModeState] = useState<"signin" | "signup">(initialAuthMode);
+  // Keep the address bar in step (/login ↔ /signup) so the page can be linked and refreshed.
+  function setAuthMode(m: "signin" | "signup") {
+    setAuthModeState(m);
+    setError(null);
+    const qs = params.toString();
+    router.replace(`${m === "signup" ? "/signup" : "/login"}${qs ? `?${qs}` : ""}`, { scroll: false });
+  }
 
   const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
@@ -106,7 +165,7 @@ function LoginForm({
         redirect: false,
       });
       if (res?.error) {
-        setError("Invalid username or password.");
+        setError("Invalid username or password. After several failed tries, sign-in pauses for 15 minutes.");
         setBusy(null);
         return;
       }
@@ -120,6 +179,11 @@ function LoginForm({
 
   async function createAccount(e: React.FormEvent) {
     e.preventDefault();
+    const weak = passwordProblem(regPassword, { username: regUsername, email: regEmail });
+    if (weak) {
+      setError(weak);
+      return;
+    }
     setBusy("password");
     setError(null);
     try {
@@ -211,70 +275,60 @@ function LoginForm({
     }`;
 
   const subTabCls = (active: boolean) =>
-    `relative pb-1 text-sm transition-colors ${
-      active ? "font-semibold text-ink" : "text-faint hover:text-ink"
+    `relative -mb-px border-b-2 pb-2.5 text-sm transition-colors ${
+      active ? "border-sun font-semibold text-ink" : "border-transparent text-faint hover:text-ink"
     }`;
 
   return (
-    <main className="relative min-h-screen overflow-hidden">
-      <div className="glow-blob left-[-10%] top-[-10%] h-[420px] w-[420px] bg-pulse/15" />
-      <div className="glow-blob bottom-[-15%] right-[-10%] h-[460px] w-[460px] bg-north/15" />
+    <main className="grid min-h-screen lg:grid-cols-[1fr_1.05fr]">
+      {/* Brand panel */}
+      <div className="relative hidden flex-col justify-between overflow-hidden bg-north p-12 text-white lg:flex">
+        <Link href="/" className="inline-flex items-center gap-2" aria-label="CareerNorth home">
+          <Logo size={30} tone="light" />
+        </Link>
 
-      <div className="relative z-10 mx-auto grid min-h-screen w-full max-w-6xl items-center gap-10 px-6 py-10 lg:grid-cols-2">
-        {/* Brand panel */}
-        <div className="hidden lg:block">
-          <Link href="/" className="inline-flex items-center gap-2.5">
-            <LogoMark size={40} />
-            <span className="font-display text-xl font-semibold tracking-tight">
-              Career<span className="text-gradient">North</span>
-            </span>
-          </Link>
-
-          <h1 className="mt-14 max-w-md font-display text-5xl font-bold leading-[1.05] tracking-[-0.03em]">
-            Your north star for the{" "}
-            <span className="text-gradient">job hunt</span>
-          </h1>
-          <p className="mt-5 max-w-sm text-slate2">
-            Sign in to score your resume, find best-fit roles, tailor every
-            application, and track your journey to an offer.
+        <div>
+          <p className="relative max-w-md font-display text-[44px] font-bold leading-[1.02] tracking-[-0.045em]">
+            Fewer, better applications. <span className="text-sun">Each one made for the job.</span>
           </p>
-
-          <ul className="mt-10 space-y-4 text-sm">
+          <ul className="relative mt-8 max-w-sm space-y-3 text-[14.5px] text-white/75">
             {[
-              [ShieldCheck, "ATS score, job matching, and tracking in one place"],
-              [Sparkles, "Every application tailored to the role you target"],
-              [Zap, "Your data stays with you, per account"],
-            ].map(([Icon, label]) => {
-              const I = Icon as typeof ShieldCheck;
-              return (
-                <li key={label as string} className="flex items-center gap-3 text-slate2">
-                  <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-pulse/10 text-pulse">
-                    <I className="h-4 w-4" />
-                  </span>
-                  {label as string}
-                </li>
-              );
-            })}
+              "Resume scored the way an ATS reads it",
+              "Jobs from boards and company career pages",
+              "Tailored resume, cover letter and form answers",
+            ].map((t) => (
+              <li key={t} className="flex gap-3">
+                <Check className="mt-0.5 h-4 w-4 shrink-0 text-sun" /> {t}
+              </li>
+            ))}
           </ul>
         </div>
 
-        {/* Form card */}
-        <div className="mx-auto w-full max-w-md">
-          <div className="rounded-2xl border border-line bg-card p-8 shadow-[var(--shadow-card)]">
-            <div className="mb-8 text-center lg:hidden">
-              <LogoMark size={44} className="mx-auto mb-3" />
-              <p className="font-display text-xl font-semibold">
-                Career<span className="text-gradient">North</span>
-              </p>
-            </div>
+        <Terrain3D tone="dark" className="pointer-events-none absolute inset-x-0 bottom-0 h-[44%]" />
+        <p className="relative font-mono text-[10.5px] uppercase tracking-[0.12em] text-white/40">
+          Your route · resume → matches → applications → offer
+        </p>
+      </div>
 
-            <h2 className="font-display text-2xl font-bold tracking-tight">
-              Welcome back
-            </h2>
-            <p className="mt-1.5 text-sm text-slate2">
-              Sign in or create an account to open your dashboard.
-            </p>
+      {/* Form */}
+      <div className="flex items-center justify-center px-6 py-12">
+        <div className="w-full max-w-[400px]">
+          <Link href="/" className="mb-10 inline-flex lg:hidden" aria-label="CareerNorth home">
+            <LogoMark size={32} />
+          </Link>
 
+          <h1 className="font-serif text-[34px] leading-tight">
+            {authMode === "signup" && mode === "password" ? "Create your account" : "Welcome back"}
+          </h1>
+          <p className="mt-2 text-sm text-slate2">
+            {mode === "demo"
+              ? "Try everything with a demo account. Your data stays in this browser."
+              : authMode === "signup"
+                ? "Free forever. Your resume builds itself in about a minute."
+                : "Log in to pick up where you left off."}
+          </p>
+
+          <div>
             {hasAny && (
               <>
                 <div className="mt-6 space-y-2.5">
@@ -282,7 +336,7 @@ function LoginForm({
                     <button
                       onClick={() => oauth("google")}
                       disabled={busy !== null}
-                      className="flex w-full items-center justify-center gap-2.5 rounded-lg border border-line2 bg-card px-4 py-2.5 text-sm font-medium text-ink transition-all hover:-translate-y-0.5 hover:border-pulse/40 hover:shadow-sm disabled:opacity-50"
+                      className="flex w-full items-center justify-center gap-2.5 rounded-lg border border-line2 bg-card px-4 py-2.5 text-sm font-medium text-ink transition-all hover:border-pulse/40 hover:shadow-sm disabled:opacity-50"
                     >
                       {busy === "google" ? (
                         <Loader2 className="h-4.5 w-4.5 animate-spin text-pulse" />
@@ -296,7 +350,7 @@ function LoginForm({
                     <button
                       onClick={() => oauth("github")}
                       disabled={busy !== null}
-                      className="flex w-full items-center justify-center gap-2.5 rounded-lg border border-line2 bg-card px-4 py-2.5 text-sm font-medium text-ink transition-all hover:-translate-y-0.5 hover:border-pulse/40 hover:shadow-sm disabled:opacity-50"
+                      className="flex w-full items-center justify-center gap-2.5 rounded-lg border border-line2 bg-card px-4 py-2.5 text-sm font-medium text-ink transition-all hover:border-pulse/40 hover:shadow-sm disabled:opacity-50"
                     >
                       {busy === "github" ? (
                         <Loader2 className="h-4.5 w-4.5 animate-spin text-pulse" />
@@ -310,7 +364,7 @@ function LoginForm({
                     <button
                       onClick={() => oauth("linkedin")}
                       disabled={busy !== null}
-                      className="flex w-full items-center justify-center gap-2.5 rounded-lg border border-line2 bg-card px-4 py-2.5 text-sm font-medium text-ink transition-all hover:-translate-y-0.5 hover:border-pulse/40 hover:shadow-sm disabled:opacity-50"
+                      className="flex w-full items-center justify-center gap-2.5 rounded-lg border border-line2 bg-card px-4 py-2.5 text-sm font-medium text-ink transition-all hover:border-pulse/40 hover:shadow-sm disabled:opacity-50"
                     >
                       {busy === "linkedin" ? (
                         <Loader2 className="h-4.5 w-4.5 animate-spin text-pulse" />
@@ -330,19 +384,20 @@ function LoginForm({
               </>
             )}
 
-            {!hasAny && (
-              <div className="mt-6 rounded-lg border border-north/25 bg-north/5 px-4 py-3 text-xs leading-relaxed text-slate2">
-                No OAuth credentials configured yet. Add{" "}
+            {!hasAny && dbSetupAllowed && (
+              <div className="mt-6 rounded-lg border border-line bg-bg2 px-4 py-3 text-xs leading-relaxed text-slate2">
+                Developer note: social sign-in is off. Add{" "}
                 <code className="rounded bg-bg2 px-1 font-mono text-[11px] text-north">
                   AUTH_LINKEDIN_ID
                 </code>{" "}
                 / <code className="rounded bg-bg2 px-1 font-mono text-[11px] text-north">AUTH_GITHUB_ID</code> to{" "}
-                <code className="rounded bg-bg2 px-1 font-mono text-[11px] text-north">.env.local</code> to
-                enable social sign-in. Meanwhile, use the demo account below.
+                <code className="rounded bg-bg2 px-1 font-mono text-[11px] text-north">web/.env</code> to
+                enable social sign-in.
               </div>
             )}
 
-            {/* Method tabs */}
+            {/* Method tabs (only when the demo account is available) */}
+            {demoAvailable && (
             <div className="mt-6 grid grid-cols-2 gap-1 rounded-lg border border-line bg-bg2 p-1">
               <button onClick={() => { setMode("password"); setError(null); }} className={tabCls(mode === "password")}>
                 <KeyRound className="h-3.5 w-3.5" /> Username &amp; password
@@ -351,24 +406,33 @@ function LoginForm({
                 Demo account
               </button>
             </div>
+            )}
 
             {mode === "password" && (
               <div>
-                <div className="mt-5 flex items-center gap-4">
-                  <button onClick={() => setAuthMode("signin")} className={subTabCls(authMode === "signin")}>
-                    Sign in
+                <div className="mt-6 grid grid-cols-2 border-b border-line" role="tablist">
+                  <button role="tab" aria-selected={authMode === "signin"} onClick={() => setAuthMode("signin")} className={subTabCls(authMode === "signin")}>
+                    Log in
                   </button>
-                  <button onClick={() => setAuthMode("signup")} className={subTabCls(authMode === "signup")}>
-                    Create account
+                  <button role="tab" aria-selected={authMode === "signup"} onClick={() => setAuthMode("signup")} className={subTabCls(authMode === "signup")}>
+                    Sign up
                   </button>
                 </div>
 
-                {!dbConfigured && (
+                {!dbConfigured && !dbSetupAllowed && (
+                  <div className="mt-4 rounded-lg border border-north/25 bg-north/5 p-3 text-[11px] leading-relaxed text-slate2">
+                    Username &amp; password accounts need a database, and this server doesn&apos;t have one
+                    configured (set <code className="font-mono">DATABASE_URL</code>). Use the demo account or a
+                    social sign-in for now.
+                  </div>
+                )}
+
+                {!dbConfigured && dbSetupAllowed && (
                   <div className="mt-4 rounded-lg border border-north/25 bg-north/5 p-3">
                     <p className="text-xs font-medium text-ink">Connect your database</p>
                     <p className="mt-1 text-[11px] leading-relaxed text-slate2">
                       Username &amp; password accounts are stored in your Postgres database. Paste your
-                      connection string to set it up here — no terminal needed.
+                      connection string to set it up here. No terminal needed.
                     </p>
                     <input
                       type="text"
@@ -380,7 +444,7 @@ function LoginForm({
                     <button
                       onClick={connectDb}
                       disabled={busy !== null || !dbUrl.trim()}
-                      className="mt-2 flex w-full items-center justify-center gap-2 rounded-md bg-gradient-to-br from-pulse to-north px-3 py-2 text-xs font-semibold text-white transition-opacity hover:opacity-90 disabled:opacity-40"
+                      className="mt-2 flex w-full items-center justify-center gap-2 rounded-md bg-pulse px-3 py-2 text-xs font-semibold text-white transition-opacity hover:opacity-90 disabled:opacity-40"
                     >
                       {busy === "db" ? (
                         <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -402,17 +466,12 @@ function LoginForm({
                       value={identifier}
                       onChange={(e) => setIdentifier(e.target.value)}
                       placeholder="Username or email"
+                      autoComplete="username"
                       required
+                      maxLength={254}
                       className={inputCls}
                     />
-                    <input
-                      type="password"
-                      value={password}
-                      onChange={(e) => setPassword(e.target.value)}
-                      placeholder="Password"
-                      required
-                      className={inputCls}
-                    />
+                    <PasswordInput value={password} onChange={setPassword} placeholder="Password" autoComplete="current-password" />
                     <button
                       type="submit"
                       disabled={busy !== null}
@@ -433,6 +492,8 @@ function LoginForm({
                       value={regName}
                       onChange={(e) => setRegName(e.target.value)}
                       placeholder="Name (optional)"
+                      autoComplete="name"
+                      maxLength={80}
                       className={inputCls}
                     />
                     <input
@@ -440,7 +501,10 @@ function LoginForm({
                       value={regUsername}
                       onChange={(e) => setRegUsername(e.target.value)}
                       placeholder="Username"
+                      autoComplete="username"
                       required
+                      pattern="[A-Za-z0-9_.\-]{3,20}"
+                      title="3-20 letters, numbers, dot, dash or underscore"
                       className={inputCls}
                     />
                     <input
@@ -448,18 +512,30 @@ function LoginForm({
                       value={regEmail}
                       onChange={(e) => setRegEmail(e.target.value)}
                       placeholder="Email"
+                      autoComplete="email"
                       required
+                      maxLength={254}
                       className={inputCls}
                     />
-                    <input
-                      type="password"
-                      value={regPassword}
-                      onChange={(e) => setRegPassword(e.target.value)}
-                      placeholder="Password (8+ characters)"
-                      required
-                      minLength={8}
-                      className={inputCls}
-                    />
+                    <PasswordInput value={regPassword} onChange={setRegPassword} placeholder="Password (10+ characters)" autoComplete="new-password" />
+                    {regPassword && (
+                      <div aria-live="polite">
+                        <div className="flex gap-1">
+                          {[1, 2, 3, 4].map((i) => (
+                            <span
+                              key={i}
+                              className={`h-1 flex-1 rounded-full transition-colors ${
+                                passwordStrength(regPassword) >= i ? STRENGTH[passwordStrength(regPassword)].cls : "bg-line"
+                              }`}
+                            />
+                          ))}
+                        </div>
+                        <p className="mt-1.5 text-[11.5px] text-slate2">
+                          <span className="font-medium text-ink">{STRENGTH[passwordStrength(regPassword)].label}.</span>{" "}
+                          {passwordProblem(regPassword, { username: regUsername, email: regEmail }) ?? "Looks good."}
+                        </p>
+                      </div>
+                    )}
                     <button
                       type="submit"
                       disabled={busy !== null}
@@ -472,8 +548,8 @@ function LoginForm({
                       )}
                       {busy === "password" ? "Creating account…" : "Create account"}
                     </button>
-                    <p className="text-center text-xs text-faint">
-                      Username and password are stored as a salted, hashed credential.
+                    <p className="flex items-center justify-center gap-1.5 text-center text-xs text-faint">
+                      <ShieldCheck className="h-3.5 w-3.5" /> Passwords are salted and hashed with scrypt. We never see them.
                     </p>
                   </form>
                 )}
@@ -511,8 +587,8 @@ function LoginForm({
                   </button>
                 </form>
                 <p className="mt-3 text-center text-xs text-faint">
-                  The demo account creates a private workspace from your email — no
-                  password, no database.
+                  No password needed. Demo data is saved in this browser only. Create an
+                  account to sync across devices.
                 </p>
               </div>
             )}
@@ -523,9 +599,20 @@ function LoginForm({
               </p>
             )}
 
-            <p className="mt-6 text-center text-xs text-faint">
+            {mode === "password" && (
+              <p className="mt-6 text-center text-sm text-slate2">
+                {authMode === "signin" ? "New to CareerNorth? " : "Already have an account? "}
+                <button
+                  onClick={() => setAuthMode(authMode === "signin" ? "signup" : "signin")}
+                  className="font-semibold text-pulse underline decoration-pulse/30 underline-offset-4 hover:decoration-pulse"
+                >
+                  {authMode === "signin" ? "Create an account" : "Log in"}
+                </button>
+              </p>
+            )}
+            <p className="mt-3 text-center text-xs text-faint">
               <Link href="/" className="text-slate2 underline underline-offset-4 hover:text-ink">
-                Back to the landing page
+                Back to the home page
               </Link>
             </p>
           </div>
@@ -535,16 +622,10 @@ function LoginForm({
   );
 }
 
-export default function LoginPageClient({
-  configured,
-  dbConfigured,
-}: {
-  configured: { google: boolean; github: boolean; linkedin: boolean };
-  dbConfigured: boolean;
-}) {
+export default function LoginPageClient(props: FormProps) {
   return (
     <Suspense>
-      <LoginForm configured={configured} dbConfigured={dbConfigured} />
+      <LoginForm {...props} />
     </Suspense>
   );
 }

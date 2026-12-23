@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { readResumeFile, useDropzone } from "@/lib/resume-file";
 import { useDashboard } from "./Dashboard";
+import AutoBuild from "./AutoBuild";
 import { Heading, EmptyState, CopyButton, Card } from "./shared";
 import { formatDate } from "@/lib/user-store";
 
@@ -136,16 +137,27 @@ export default function ResumesTab() {
   }
 
   const inputCls =
-    "w-full rounded-lg border border-line bg-bg2 px-3 py-2 text-sm outline-none placeholder:text-faint focus:border-pulse/50";
-  const labelCls = "mb-1 block text-[11px] uppercase tracking-widest text-faint";
+    "w-full rounded-lg border border-line2 bg-card px-3 py-2 text-sm outline-none placeholder:text-faint focus:border-pulse focus:ring-2 focus:ring-pulse/15";
+  const labelCls = "mb-1.5 block text-[13px] font-medium text-slate2";
 
   return (
     <div>
       <Heading
-        eyebrow="// resumes"
+        eyebrow="Resumes"
         title="Your resumes"
         sub="Upload a file, build one from scratch, or switch between saved versions. Every score and application is based on the active resume."
       />
+
+      <Card className="mb-6">
+        <div className="mb-4">
+          <p className="eyebrow">Automatic</p>
+          <p className="mt-1 font-serif text-xl text-ink">Build my resume from GitHub, LinkedIn and an old resume</p>
+          <p className="mt-1 text-sm text-slate2">
+            Any one source works. The result is saved as a new active resume and missing profile fields are filled in.
+          </p>
+        </div>
+        <AutoBuild />
+      </Card>
 
       {resumes.length === 0 && !activeResume ? (
         <EmptyState
@@ -161,7 +173,7 @@ export default function ResumesTab() {
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-2">
                 <p className="truncate font-medium">{activeResume?.name}</p>
-                <span className="rounded-md bg-pulse/10 px-2 py-0.5 text-[10px] font-medium uppercase tracking-wider text-pulse">
+                <span className="rounded-md bg-pulse/10 px-2 py-0.5 text-[10px] font-medium text-pulse">
                   active
                 </span>
               </div>
@@ -192,20 +204,20 @@ export default function ResumesTab() {
       {/* History */}
       {resumes.length > 0 && (
         <div className="mb-6">
-          <p className="eyebrow">// history</p>
+          <p className="eyebrow">History</p>
           <div className="mt-3 flex flex-wrap gap-2">
             {resumes.map((r) => (
               <div
                 key={r.id}
                 className={`flex items-center gap-2 rounded-lg border px-3 py-2 text-sm transition-colors ${
-                  r.id === activeResume?.id
-                    ? "border-pulse/40 bg-pulse/5 text-ink"
-                    : "border-line bg-card text-slate2 hover:text-ink"
-                }`}
+ r.id === activeResume?.id
+ ? "border-pulse/40 bg-pulse/5 text-ink"
+ : "border-line bg-card text-slate2 hover:text-ink"
+ }`}
               >
                 <button onClick={() => setActiveResume(r.id)} className="max-w-52 truncate">
                   {r.name}
-                  <span className="ml-2 font-mono text-[10px] uppercase tracking-wider text-faint">
+                  <span className="ml-2 text-[11.5px] text-faint">
                     {formatDate(r.createdAt)}
                   </span>
                 </button>
@@ -229,7 +241,7 @@ export default function ResumesTab() {
         <Card>
           <div className="flex items-center gap-2">
             <Upload className="h-4 w-4 text-pulse" />
-            <p className="eyebrow">// upload a file</p>
+            <p className="eyebrow">Upload a file</p>
           </div>
           <div
             onDrop={onDrop}
@@ -245,7 +257,7 @@ export default function ResumesTab() {
               <Loader2 className="h-7 w-7 animate-spin text-pulse" />
             ) : (
               <>
-                <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-xl bg-gradient-to-br from-pulse to-north text-white transition-transform group-hover:scale-110">
+                <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-xl bg-pulse text-white transition-transform group-">
                   <Upload className="h-5 w-5" />
                 </div>
                 <p className="font-medium">Drag & drop your resume</p>
@@ -260,7 +272,7 @@ export default function ResumesTab() {
         <Card>
           <div className="flex items-center gap-2">
             <Hammer className="h-4 w-4 text-pulse" />
-            <p className="eyebrow">// build from scratch</p>
+            <p className="eyebrow">Build from scratch</p>
           </div>
 
           <div className="mt-4 space-y-4">
@@ -305,7 +317,7 @@ export default function ResumesTab() {
                     <div className="grid gap-2 sm:grid-cols-2">
                       <input className={inputCls} value={e.title} onChange={(ev) => setExp(e.id, { title: ev.target.value })} placeholder="Title (e.g. Senior Frontend Engineer)" />
                       <input className={inputCls} value={e.company} onChange={(ev) => setExp(e.id, { company: ev.target.value })} placeholder="Company" />
-                      <input className={inputCls} value={e.period} onChange={(ev) => setExp(e.id, { period: ev.target.value })} placeholder="2022 — 2024" />
+                      <input className={inputCls} value={e.period} onChange={(ev) => setExp(e.id, { period: ev.target.value })} placeholder="2022 - 2024" />
                     </div>
                     <div className="mt-2 flex gap-2">
                       <textarea className={`${inputCls} h-16 resize-none`} value={e.bullets} onChange={(ev) => setExp(e.id, { bullets: ev.target.value })} placeholder={"One bullet per line:\n- Built a dashboard used by 12k users\n- Cut load time 60%"} />

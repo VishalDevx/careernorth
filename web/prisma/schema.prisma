@@ -18,6 +18,7 @@ model User {
   jobs         Job[]
   applications Application[]
   activity     Activity[]
+  workspace    Workspace?
 }
 
 model Resume {
@@ -28,21 +29,25 @@ model Resume {
   createdAt    DateTime      @default(now())
   user         User          @relation(fields: [userEmail], references: [email], onDelete: Cascade)
   applications Application[]
+
+  @@index([userEmail, createdAt])
 }
 
 model Job {
-  id          String        @id @default(cuid())
-  userEmail   String
-  title       String?
-  company     String?
-  url         String?
-  source      String        @default("pasted")
-  description String
-  fitScore    Int?
-  verdict     String?
-  createdAt   DateTime      @default(now())
-  user        User          @relation(fields: [userEmail], references: [email], onDelete: Cascade)
+  id           String        @id @default(cuid())
+  userEmail    String
+  title        String?
+  company      String?
+  url          String?
+  source       String        @default("pasted")
+  description  String
+  fitScore     Int?
+  verdict      String?
+  createdAt    DateTime      @default(now())
+  user         User          @relation(fields: [userEmail], references: [email], onDelete: Cascade)
   applications Application[]
+
+  @@index([userEmail, createdAt])
 }
 
 model Application {
@@ -57,11 +62,23 @@ model Application {
   tailoredResume String
   coverLetter    String
   pitch          String
+  /// Id of the job in the browser workspace (not a Job row).
+  clientJobId    String?
   status         String   @default("kit-generated")
   createdAt      DateTime @default(now())
   user           User     @relation(fields: [userEmail], references: [email], onDelete: Cascade)
   job            Job?     @relation(fields: [jobId], references: [id], onDelete: SetNull)
   resume         Resume?  @relation(fields: [resumeId], references: [id], onDelete: SetNull)
+
+  @@index([userEmail, createdAt])
+}
+
+/// The dashboard's state (profile, resumes, jobs, tracker) synced across devices.
+model Workspace {
+  userEmail String   @id
+  data      Json
+  updatedAt DateTime @updatedAt
+  user      User     @relation(fields: [userEmail], references: [email], onDelete: Cascade)
 }
 
 model Activity {
@@ -72,4 +89,6 @@ model Activity {
   meta      Json?
   createdAt DateTime @default(now())
   user      User     @relation(fields: [userEmail], references: [email], onDelete: Cascade)
+
+  @@index([userEmail, createdAt])
 }

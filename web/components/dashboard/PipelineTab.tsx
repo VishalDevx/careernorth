@@ -13,14 +13,16 @@ import {
   AlertTriangle,
   ArrowRight,
 } from "lucide-react";
-import { analyzeJobFit } from "@core/jobs/fit";
 import { useDashboard } from "./Dashboard";
+import AutopilotCard from "./AutopilotCard";
 import { Heading, EmptyState, Card, VerdictBadge } from "./shared";
 import ApplyKitModal from "./ApplyKitModal";
 import { buildApplyKit } from "@/lib/kit";
+import { safeHost } from "@/lib/jd";
 import { saveApplyKit, listHistory } from "@/lib/history";
 import { getDailyGoal, setDailyGoal } from "@/lib/user-store";
 import type { LoadedJob, Tab } from "./types";
+import { byFit } from "./rank";
 import type { TrackerStatus } from "@/lib/user-store";
 
 const GOAL_OPTIONS = [5, 10, 15, 20, 25, 30];
@@ -73,7 +75,7 @@ export default function PipelineTab({ onNavigate }: { onNavigate: (t: Tab) => vo
   }, [email]);
 
   const sorted = useMemo(
-    () => [...jobs].sort((a, b) => (b.fit?.score ?? 0) - (a.fit?.score ?? 0)),
+    () => [...jobs].sort(byFit),
     [jobs],
   );
 
@@ -135,24 +137,26 @@ export default function PipelineTab({ onNavigate }: { onNavigate: (t: Tab) => vo
   return (
     <div>
       <Heading
-        eyebrow="// pipeline"
-        title="Your applications machine"
-        sub="Search jobs → check keywords → tailor the resume → apply. Set your daily target — the pipeline prepares exactly that many."
+        eyebrow="Pipeline"
+        title="Today's applications"
+        sub="Pick a daily target. CareerNorth takes your best-fit jobs, checks keywords and prepares a tailored kit for each one."
       />
+
+      <AutopilotCard />
 
       {/* Daily goal */}
       <div className="mt-6 grid gap-4 md:grid-cols-3">
         <Card className="md:col-span-2">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <p className="eyebrow">// today&apos;s goal</p>
+            <p className="eyebrow">Today&apos;s goal</p>
             <div className="flex flex-wrap items-center gap-1.5">
               {GOAL_OPTIONS.map((g) => (
                 <button
                   key={g}
                   onClick={() => setGoal(g)}
                   className={`rounded-md px-2 py-1 text-xs font-medium transition-colors ${
-                    goal === g ? "bg-pulse/10 text-pulse" : "bg-bg2 text-faint hover:text-slate2"
-                  }`}
+ goal === g ? "bg-pulse/10 text-pulse" : "bg-bg2 text-faint hover:text-slate2"
+ }`}
                 >
                   {g}
                 </button>
@@ -169,7 +173,7 @@ export default function PipelineTab({ onNavigate }: { onNavigate: (t: Tab) => vo
                   }}
                   className="w-12 bg-transparent text-center font-mono text-xs text-ink outline-none"
                 />
-                <span className="text-[10px] uppercase tracking-widest text-faint">/day</span>
+                <span className="text-[10px] text-faint">/day</span>
               </div>
             </div>
           </div>
@@ -183,7 +187,7 @@ export default function PipelineTab({ onNavigate }: { onNavigate: (t: Tab) => vo
           </div>
           <div className="mt-1.5 h-2.5 w-full overflow-hidden rounded-full bg-bg2">
             <div
-              className="h-full rounded-full bg-gradient-to-r from-pulse to-north transition-all duration-500"
+              className="h-full rounded-full bg-pulse transition-all duration-500"
               style={{ width: `${Math.round(progress * 100)}%` }}
             />
           </div>
@@ -201,7 +205,7 @@ export default function PipelineTab({ onNavigate }: { onNavigate: (t: Tab) => vo
               ) : prepareCount === 0 ? (
                 <>
                   <Check className="h-4 w-4" />
-                  Goal reached — nice!
+                  {remaining === 0 ? "Goal reached for today" : "No good matches left. Search for more jobs"}
                 </>
               ) : (
                 <>
@@ -220,23 +224,23 @@ export default function PipelineTab({ onNavigate }: { onNavigate: (t: Tab) => vo
             </span>
           </div>
           {bulkMsg && (
-            <p className="mt-3 flex items-start gap-2 rounded-lg border border-[#16a34a]/25 bg-[#16a34a]/5 px-3 py-2 text-xs text-slate2">
-              <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#16a34a]" /> {bulkMsg}
+            <p className="mt-3 flex items-start gap-2 rounded-lg border border-pulse/25 bg-pulse/5 px-3 py-2 text-xs text-slate2">
+              <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-pulse" /> {bulkMsg}
             </p>
           )}
         </Card>
 
         <Card>
-          <p className="eyebrow">// pipeline status</p>
+          <p className="eyebrow">Pipeline status</p>
           <div className="mt-4 space-y-3">
             {[
               ["Scored", scoredCount, "text-slate2"],
               ["Kit ready", kitReadyCount, "text-north"],
-              ["Applied", appliedCount, "text-[#16a34a]"],
+              ["Applied", appliedCount, "text-pulse"],
             ].map(([label, n, color]) => (
               <div key={label as string} className="flex items-center justify-between">
                 <span className="text-sm text-slate2">{label as string}</span>
-                <span className={`font-display text-xl font-bold ${color as string}`}>{n as number}</span>
+                <span className={`font-serif text-2xl leading-none ${color as string}`}>{n as number}</span>
               </div>
             ))}
           </div>
@@ -249,7 +253,7 @@ export default function PipelineTab({ onNavigate }: { onNavigate: (t: Tab) => vo
 
       {/* Job list */}
       <div className="mt-8">
-        <p className="eyebrow">// ranked by fit · keyword check</p>
+        <p className="eyebrow">Ranked by fit · keyword check</p>
         {sorted.length === 0 ? (
           <div className="mt-4">
             <EmptyState
@@ -274,7 +278,7 @@ export default function PipelineTab({ onNavigate }: { onNavigate: (t: Tab) => vo
               if (isApplied) {
                 stage = {
                   label: tracked?.status === "offer" ? "Offer" : tracked?.status === "interview" ? "Interview" : "Applied",
-                  cls: "bg-[#16a34a]/10 text-[#16a34a]",
+                  cls: "bg-pulse/10 text-pulse",
                 };
               } else if (isPrepared) {
                 stage = { label: "Kit ready", cls: "bg-north/10 text-north" };
@@ -290,7 +294,7 @@ export default function PipelineTab({ onNavigate }: { onNavigate: (t: Tab) => vo
               return (
                 <div
                   key={j.id}
-                  className="rounded-xl border border-line bg-card p-4 shadow-[var(--shadow-card)] transition-colors hover:border-pulse/25"
+                  className="rounded-xl border border-line bg-card p-4 transition-colors hover:border-pulse/25"
                 >
                   <div className="flex flex-wrap items-center gap-3">
                     <div className="min-w-0 flex-1">
@@ -303,16 +307,16 @@ export default function PipelineTab({ onNavigate }: { onNavigate: (t: Tab) => vo
                       <p className="mt-0.5 line-clamp-2 text-xs text-slate2">
                         {j.description.slice(0, 180)}
                       </p>
-                      <p className="mt-1 flex items-center gap-2 font-mono text-[10px] uppercase tracking-widest text-faint">
+                      <p className="mt-1 flex items-center gap-2 text-[11.5px] text-faint">
                         <span>{j.source}</span>
-                        {j.url ? (
+                        {safeHost(j.url) ? (
                           <a
                             href={j.url}
                             target="_blank"
                             rel="noreferrer"
                             className="inline-flex items-center gap-1 normal-case text-north hover:underline"
                           >
-                            {new URL(j.url).hostname}
+                            {safeHost(j.url)}
                             <ExternalLink className="h-2.5 w-2.5" />
                           </a>
                         ) : null}
@@ -327,12 +331,12 @@ export default function PipelineTab({ onNavigate }: { onNavigate: (t: Tab) => vo
                     {fit && (
                       <div className="flex items-center gap-3">
                         <div className="text-right">
-                          <div className="font-display text-2xl font-bold">
-                            <span className={fit.score >= 65 ? "text-[#16a34a]" : "text-amber-600"}>
+                          <div className="font-serif text-[30px] leading-none">
+                            <span className={fit.score >= 65 ? "text-pulse" : "text-amber-600"}>
                               {fit.score}
                             </span>
                           </div>
-                          <div className="text-[10px] uppercase tracking-widest text-faint">
+                          <div className="text-[10px] text-faint">
                             {fit.score >= 65 ? "ready to apply" : "needs redesign"}
                           </div>
                         </div>
@@ -359,7 +363,7 @@ export default function PipelineTab({ onNavigate }: { onNavigate: (t: Tab) => vo
                       {!isApplied && (
                         <button
                           onClick={() => setJobStatus(j.id, "applied")}
-                          className="rounded-lg bg-[#16a34a]/10 px-3 py-1.5 text-xs font-semibold text-[#16a34a] transition-colors hover:bg-[#16a34a]/20"
+                          className="rounded-lg bg-pulse/10 px-3 py-1.5 text-xs font-semibold text-pulse transition-colors hover:bg-pulse/20"
                           title="Count toward today's goal"
                         >
                           <Check className="mr-1 inline h-3 w-3" />
@@ -402,7 +406,7 @@ export default function PipelineTab({ onNavigate }: { onNavigate: (t: Tab) => vo
                         {matched.slice(0, 8).map((s) => (
                           <span
                             key={s}
-                            className="rounded-md bg-[#16a34a]/10 px-2 py-0.5 font-mono text-[11px] text-[#16a34a]"
+                            className="rounded-md bg-pulse/10 px-2 py-0.5 text-[12px] text-pulse"
                           >
                             {s}
                           </span>
@@ -410,7 +414,7 @@ export default function PipelineTab({ onNavigate }: { onNavigate: (t: Tab) => vo
                         {missing.slice(0, 8).map((s) => (
                           <span
                             key={s}
-                            className="rounded-md bg-amber-500/10 px-2 py-0.5 font-mono text-[11px] text-amber-600"
+                            className="rounded-md bg-amber-500/10 px-2 py-0.5 text-[12px] text-amber-600"
                           >
                             +{s}
                           </span>
@@ -419,7 +423,7 @@ export default function PipelineTab({ onNavigate }: { onNavigate: (t: Tab) => vo
                       {fit.score < 65 && (
                         <p className="mt-2 flex items-start gap-1.5 text-[11px] leading-relaxed text-slate2">
                           <AlertTriangle className="mt-0.5 h-3 w-3 shrink-0 text-amber-500" />
-                          Missing {missing.length} of the required skills. Tailor your resume to this role —
+                          Missing {missing.length} of the required skills. Tailor your resume to this role:
                           the tailor tool mirrors the posting so these land on your resume.
                         </p>
                       )}
